@@ -1,0 +1,667 @@
+"""
+Suite de pruebas — Mantenimiento Moto
+Estructura (skeleton) por módulos:
+  UNIT  Pruebas unitarias de la lógica (cálculos, alertas, consumo, contraseñas)
+  AUTH  Registro, inicio de sesión, cierre de sesión, recuperación y cambio de contraseña
+  MOTO  Registro y edición de la moto
+  ODO   Actualización del odómetro
+  PIEZ  Piezas: crear, editar, eliminar, filtrar, registrar cambio
+  HIST  Historial y costos
+  TANQ  Tanqueos y cálculo de consumo
+  ALER  Alertas y documentos
+  RESP  Respaldo y restauración
+  SEG   Seguridad (inyección de HTML/XSS)
+  UI    Diseño responsive, navegación, tamaños táctiles, errores de consola
+  A11Y  Accesibilidad automática (axe-core, WCAG 2.1 AA)
+  PWA   App instalable: manifest, íconos, service worker, modo sin conexión, notificaciones
+
+Uso:
+  pip install playwright && python -m playwright install chromium
+  (en la carpeta de la app)  python -m http.server 8765
+  python pruebas/test_app.py http://localhost:8765/
+"""
+import json, sys, time, os, datetime
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright
+
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/"
+AXE = os.environ.get("AXE_JS", os.path.join(os.path.dirname(__file__), "axe.min.js"))
+OUT = os.environ.get("OUT_JSON", "resultados.json")
+PWA = os.environ.get("PWA", "1") == "1"
+RES = []
+
+
+def caso(modulo, cid, desc):
+    def deco(fn):
+        fn._meta = (modulo, cid, desc)
+        CASOS.append(fn)
+        return fn
+    return deco
+
+
+CASOS = []
+
+
+class Fallo(Exception):
+    pass
+
+
+def check(cond, msg):
+    if not cond:
+        raise Fallo(msg)
+
+
+# ---------- utilidades ----------
+def nueva(b, w=390, h=844):
+    ctx = b.new_context(viewport={"width": w, "height": h})
+    ctx.route("**/fonts.{googleapis,gstatic}.com/**", lambda r: r.abort())
+    ctx.set_default_timeout(8000)
+    pg = ctx.new_page()
+    pg._errs = []
+    pg.on("pageerror", lambda e: pg._errs.append(str(e)))
+    pg.on("console", lambda m: pg._errs.append("console: " + m.text) if m.type == "error" and "ERR_FAILED" not in m.text and "net::" not in m.text else None)
+    return ctx, pg
+
+
+def ir(pg, hash_=""):
+    pg.goto(BASE + "?test" + (("#" + hash_) if hash_ else ""))
+    pg.wait_for_function("window.__moto!==undefined")
+    pg.wait_for_selector("#app h1")
+
+
+def registrar(pg, usu="jose", pw="1234"):
+    ir(pg)
+    pg.fill("#rNom", "José Gómez")
+    pg.fill("#rUsu", usu)
+    pg.fill("#rPw", pw)
+    pg.fill("#rPw2", pw)
+    pg.click("#fReg button.pri")
+    pg.wait_for_selector("#fSetup")
+
+
+def moto(pg, km=10000, soat="", tecno="", presets=True):
+    pg.fill("#mMar", "Bajaj")
+    pg.fill("#mMod", "Boxer CT100")
+    pg.fill("#mPla", "abc12d")
+    pg.fill("#mCc", "100")
+    pg.fill("#mKm", str(km))
+    if soat:
+        pg.fill("#mSoat", soat)
+    if tecno:
+        pg.fill("#mTec", tecno)
+    if not presets:
+        pg.uncheck("#sPre")
+    pg.click("#fSetup button.pri")
+    pg.wait_for_selector("#fOdo")
+
+
+def listo(b, **kw):
+    ctx, pg = nueva(b)
+    registrar(pg)
+    moto(pg, **kw)
+    return ctx, pg
+
+
+def espera_texto(pg, sel, txt):
+    try:
+        pg.wait_for_function("([s,t])=>{const e=document.querySelector(s);return e&&e.innerText.includes(t)}", arg=[sel, txt], timeout=4000)
+        return True
+    except Exception:
+        return False
+
+
+def S(pg):
+    return pg.evaluate("JSON.parse(JSON.stringify(window.__moto.S))")
+
+
+def fecha(dias):
+    return (datetime.date.today() + datetime.timedelta(days=dias)).isoformat()
+
+
+def sin_errores(pg):
+    check(not pg._errs, "Errores en consola: " + "; ".join(pg._errs[:3]))
+
+
+# =====================================================================
+# UNIT
+# =====================================================================
+FIX = """(o)=>{const m=window.__moto;m.S={v:2,ts:1,cuenta:{nombre:'T',usuario:'t',salt:'s',hash:'h'},
+ moto:{marca:'B',modelo:'M',km:o.km,kmFecha:o.kmFecha||'',soat:o.soat||'',tecno:o.tecno||''},items:o.items||[],hist:[],tanq:o.tanq||[]};return true}"""
+
+
+def unit_setup(pg, **o):
+    pg.evaluate(FIX, o)
+
+
+@caso("UNIT", "U-01", "calc: pieza por km al 50% queda 'Al día' con km restantes correctos")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    unit_setup(pg, km=11000, items=[{"id": "a", "nombre": "Aceite", "cadaKm": 2000, "cadaMeses": 0, "ultKm": 10000, "ultFecha": fecha(0)}])
+    r = pg.evaluate("window.__moto.calc(window.__moto.S.items[0])")
+    check(abs(r["p"] - .5) < 1e-9 and r["st"] == "ok" and r["restK"] == 1000, r)
+    ctx.close()
+
+
+@caso("UNIT", "U-02", "calc: al 80% del intervalo cambia a 'Pronto'")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    unit_setup(pg, km=11600, items=[{"id": "a", "nombre": "A", "cadaKm": 2000, "cadaMeses": 0, "ultKm": 10000, "ultFecha": fecha(0)}])
+    r = pg.evaluate("window.__moto.calc(window.__moto.S.items[0])")
+    check(r["st"] == "warn", r); ctx.close()
+
+
+@caso("UNIT", "U-03", "calc: pasado del intervalo queda 'Vencido' con km negativos")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    unit_setup(pg, km=12200, items=[{"id": "a", "nombre": "A", "cadaKm": 2000, "cadaMeses": 0, "ultKm": 10000, "ultFecha": fecha(0)}])
+    r = pg.evaluate("window.__moto.calc(window.__moto.S.items[0])")
+    check(r["st"] == "bad" and r["restK"] == -200, r); ctx.close()
+
+
+@caso("UNIT", "U-04", "calc: pieza solo por tiempo vence al pasar los meses")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    unit_setup(pg, km=100, items=[{"id": "a", "nombre": "A", "cadaKm": 0, "cadaMeses": 1, "ultKm": 0, "ultFecha": fecha(-40)}])
+    r = pg.evaluate("window.__moto.calc(window.__moto.S.items[0])")
+    check(r["st"] == "bad" and r["restK"] is None and r["restD"] < 0, r); ctx.close()
+
+
+@caso("UNIT", "U-05", "calc: km y tiempo, manda lo que se cumpla primero")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    unit_setup(pg, km=10100, items=[{"id": "a", "nombre": "A", "cadaKm": 2000, "cadaMeses": 3, "ultKm": 10000, "ultFecha": fecha(-100)}])
+    r = pg.evaluate("window.__moto.calc(window.__moto.S.items[0])")
+    check(r["st"] == "bad" and r["restK"] == 1900, r); ctx.close()
+
+
+@caso("UNIT", "U-06", "docEstado: vigente, por vencer (≤30 días), vencido y sin fecha")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    r = pg.evaluate(f"[window.__moto.docEstado('{fecha(60)}'),window.__moto.docEstado('{fecha(10)}'),window.__moto.docEstado('{fecha(-1)}'),window.__moto.docEstado('')]")
+    check(r[0]["st"] == "ok" and r[1]["st"] == "warn" and r[1]["d"] == 10 and r[2]["st"] == "bad" and r[3] is None, r)
+    ctx.close()
+
+
+@caso("UNIT", "U-07", "statsT: consumo km/gal entre tanques llenos sumando tanqueos parciales")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    T = [{"id": "1", "fh": fecha(-5) + "T08:00", "km": 1000, "valor": 20000, "gal": 2, "lleno": True},
+         {"id": "2", "fh": fecha(-3) + "T08:00", "km": 1080, "valor": 10000, "gal": 1, "lleno": False},
+         {"id": "3", "fh": fecha(-1) + "T08:00", "km": 1200, "valor": 20000, "gal": 2, "lleno": True}]
+    unit_setup(pg, km=1200, tanq=T)
+    r = pg.evaluate("(()=>{const s=window.__moto.statsT();return {c:s.cons['3'],p:s.prom,ck:s.costoKm,g:s.galTot,n:s.n}})()")
+    check(abs(r["c"] - 200 / 3) < 1e-6 and abs(r["p"] - 200 / 3) < 1e-6, r)
+    check(abs(r["ck"] - 150) < 1e-6 and r["g"] == 5 and r["n"] == 3, r)
+    ctx.close()
+
+
+@caso("UNIT", "U-08", "statsT: sin tanques llenos suficientes no inventa consumo")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    unit_setup(pg, km=1000, tanq=[{"id": "1", "fh": fecha(0) + "T08:00", "km": 1000, "valor": 5000, "gal": .5, "lleno": True}])
+    r = pg.evaluate("window.__moto.statsT()")
+    check(r["prom"] == 0 and r["costoKm"] == 0, r); ctx.close()
+
+
+@caso("UNIT", "U-09", "alertas: vencidos primero, luego próximos; incluye SOAT y aviso de km sin actualizar")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    unit_setup(pg, km=12500, kmFecha=fecha(-20), soat=fecha(5), items=[
+        {"id": "a", "nombre": "Bujía", "cadaKm": 8000, "cadaMeses": 0, "ultKm": 6000, "ultFecha": fecha(0), "cat": "Motor"},
+        {"id": "b", "nombre": "Aceite", "cadaKm": 2000, "cadaMeses": 0, "ultKm": 10000, "ultFecha": fecha(0), "cat": "Motor"},
+        {"id": "c", "nombre": "Cadena", "cadaKm": 500, "cadaMeses": 0, "ultKm": 12500, "ultFecha": fecha(0), "cat": "Transmisión"}])
+    A = pg.evaluate("window.__moto.alertas().map(a=>[a.t,a.st])")
+    t = [x[0] for x in A]
+    check(t[0] == "Aceite" and "Bujía" in t and "SOAT" in t and "Cadena" not in t and A[-1][1] == "info", A)
+    ctx.close()
+
+
+@caso("UNIT", "U-10", "hashPw: SHA-256 de 64 caracteres, determinista y distinto con otra sal")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    r = pg.evaluate("Promise.all([window.__moto.hashPw('1234','a'),window.__moto.hashPw('1234','a'),window.__moto.hashPw('1234','b')])")
+    check(len(r[0]) == 64 and r[0] == r[1] and r[0] != r[2] and "1234" not in r[0], r); ctx.close()
+
+
+@caso("UNIT", "U-11", "Lista típica: 24 piezas y no duplica al cargarla de nuevo")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    unit_setup(pg, km=0)
+    r = pg.evaluate("[window.__moto.cargarPresets(0),window.__moto.cargarPresets(0),window.__moto.S.items.length]")
+    check(r == [24, 0, 24], r); ctx.close()
+
+
+# =====================================================================
+# AUTH
+# =====================================================================
+@caso("AUTH", "A-01", "Registro rechaza contraseñas que no coinciden")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    pg.fill("#rNom", "José"); pg.fill("#rUsu", "jose"); pg.fill("#rPw", "1234"); pg.fill("#rPw2", "9999")
+    pg.click("#fReg button.pri")
+    check("no coinciden" in pg.inner_text("#fReg .msg"), "sin mensaje"); check(S(pg)["cuenta"] is None, "creó cuenta")
+    ctx.close()
+
+
+@caso("AUTH", "A-02", "Registro válido guarda usuario y contraseña cifrada (nunca en texto plano)")
+def _(b):
+    ctx, pg = nueva(b); registrar(pg, "Jose", "clave9")
+    c = S(pg)["cuenta"]
+    check(c["usuario"] == "jose" and "clave9" not in json.dumps(c) and len(c["hash"]) == 64, c)
+    ls = pg.evaluate("localStorage.getItem('motoApp2')")
+    check("clave9" not in ls, "contraseña en localStorage"); ctx.close()
+
+
+@caso("AUTH", "A-03", "Cerrar sesión, contraseña incorrecta rechazada, correcta entra")
+def _(b):
+    ctx, pg = listo(b)
+    ir(pg, "cuenta"); pg.click("[data-act=salir]"); pg.wait_for_selector("#fLog")
+    pg.fill("#lPw", "mala"); pg.click("#fLog button.pri")
+    check(espera_texto(pg, "#fLog .msg", "incorrectos"), "no rechazó")
+    pg.fill("#lPw", "1234"); pg.click("#fLog button.pri"); pg.wait_for_selector("#fOdo")
+    sin_errores(pg); ctx.close()
+
+
+@caso("AUTH", "A-04", "La sesión se mantiene al recargar y se pide login en una pestaña nueva")
+def _(b):
+    ctx, pg = listo(b)
+    pg.reload(); pg.wait_for_selector("#fOdo")
+    pg2 = ctx.new_page(); pg2.goto(BASE + "?test"); pg2.wait_for_selector("#fLog")
+    ctx.close()
+
+
+@caso("AUTH", "A-05", "Recuperar contraseña exige confirmar y no borra los datos")
+def _(b):
+    ctx, pg = listo(b)
+    ir(pg, "cuenta"); pg.click("[data-act=salir]"); pg.wait_for_selector("#fLog")
+    pg.click("[data-act=olvido]"); pg.fill("#oN", "nueva1"); pg.fill("#oC", "si"); pg.click("#fOlv button.pri")
+    check("RESTABLECER" in pg.inner_text("#oMsg"), "aceptó sin confirmar")
+    pg.fill("#oC", "restablecer"); pg.click("#fOlv button.pri"); pg.wait_for_selector("#fLog")
+    pg.fill("#lPw", "nueva1"); pg.click("#fLog button.pri"); pg.wait_for_selector("#fOdo")
+    check(S(pg)["moto"]["modelo"] == "Boxer CT100" and len(S(pg)["items"]) == 24, "perdió datos"); ctx.close()
+
+
+@caso("AUTH", "A-06", "Cambiar contraseña valida la actual y la confirmación")
+def _(b):
+    ctx, pg = listo(b); ir(pg, "cuenta")
+    pg.fill("#pA", "mala"); pg.fill("#pN", "abcd"); pg.fill("#pN2", "abcd"); pg.click("#fPw button")
+    check(espera_texto(pg, "#fPw .msg", "no es correcta"), "aceptó actual mala")
+    pg.fill("#pA", "1234"); pg.fill("#pN", "abcd"); pg.fill("#pN2", "abce"); pg.click("#fPw button")
+    check(espera_texto(pg, "#fPw .msg", "no coinciden"), "aceptó distintas")
+    pg.fill("#pA", "1234"); pg.fill("#pN", "abcd"); pg.fill("#pN2", "abcd"); pg.click("#fPw button")
+    check(espera_texto(pg, "#fPw .msg", "cambiada"), "no cambió")
+    pg.click("[data-act=salir]"); pg.fill("#lPw", "abcd"); pg.click("#fLog button.pri"); pg.wait_for_selector("#fOdo")
+    ctx.close()
+
+
+# =====================================================================
+# MOTO / ODO
+# =====================================================================
+@caso("MOTO", "M-01", "Registro de moto exige campos obligatorios")
+def _(b):
+    ctx, pg = nueva(b); registrar(pg)
+    pg.click("#fSetup button.pri"); time.sleep(.2)
+    check(pg.locator("#fSetup").count() == 1 and S(pg)["moto"] is None, "guardó vacío"); ctx.close()
+
+
+@caso("MOTO", "M-02", "Registro de moto guarda ficha, placa en mayúsculas y carga 24 piezas")
+def _(b):
+    ctx, pg = listo(b, km=15000)
+    s = S(pg)
+    check(s["moto"]["placa"] == "ABC12D" and s["moto"]["km"] == 15000 and len(s["items"]) == 24, s["moto"])
+    ir(pg, "moto"); txt = pg.inner_text("main")
+    check("ABC12D" in txt and "100 cc" in txt and "Boxer CT100" in txt, "ficha incompleta"); ctx.close()
+
+
+@caso("MOTO", "M-03", "Editar datos de la moto actualiza ficha y fecha del km")
+def _(b):
+    ctx, pg = listo(b, presets=False); ir(pg, "moto")
+    pg.click("[data-act=moto]"); pg.fill("#mCol", "Negro"); pg.fill("#mKm", "10500"); pg.click("#fMoto button.pri")
+    s = S(pg)["moto"]; check(s["color"] == "Negro" and s["km"] == 10500 and s["kmFecha"] == fecha(0), s); ctx.close()
+
+
+@caso("MOTO", "M-04", "Kilometraje opcional: sin km no hay alertas falsas y las piezas toman el primer km que se escriba")
+def _(b):
+    ctx, pg = nueva(b); registrar(pg)
+    pg.fill("#mMar", "Bajaj"); pg.fill("#mMod", "Boxer CT100"); pg.click("#fSetup button.pri"); pg.wait_for_selector("#fOdo")
+    s = S(pg); check(s["moto"]["km"] is None and all(i["ultKm"] is None for i in s["items"]), "guardó km")
+    check("—" in pg.inner_text(".odo") and "sin registrar" in pg.inner_text(".dash"), "no muestra km vacío")
+    A = pg.evaluate("window.__moto.alertas().map(a=>a.t)")
+    check("Registra el kilometraje" in A and "Aceite de motor" not in A, A)
+    ir(pg, "piezas"); check("pendiente" in pg.inner_text("main"), "no dice pendiente")
+    ir(pg, "inicio"); pg.fill("#odo", "15000"); pg.click("#fOdo button")
+    s = S(pg); check(s["moto"]["km"] == 15000 and all(i["ultKm"] == 15000 for i in s["items"]), "no completó pendientes")
+    st = pg.evaluate("window.__moto.calc(window.__moto.S.items.find(i=>i.nombre==='Aceite de motor')).st")
+    check(st == "ok", st); sin_errores(pg); ctx.close()
+
+
+@caso("MOTO", "M-05", "Al pulsar Guardar con un campo inválido siempre se ve un mensaje que dice qué revisar")
+def _(b):
+    ctx, pg = nueva(b); registrar(pg)
+    pg.click("#fSetup button.pri")
+    check(espera_texto(pg, "#fSetup .msg", "Completa “Marca”"), "sin mensaje de campo vacío")
+    check(pg.evaluate("document.activeElement.id") == "mMar" and pg.evaluate("document.querySelector('#mMar').classList.contains('inv')"), "no marca el campo")
+    pg.fill("#mMar", "Bajaj"); pg.fill("#mMod", "Boxer"); pg.fill("#mAnio", "22"); pg.click("#fSetup button.pri")
+    check(espera_texto(pg, "#fSetup .msg", "Revisa “Año”"), pg.inner_text("#fSetup .msg"))
+    pg.fill("#mAnio", "2022"); pg.click("#fSetup button.pri"); pg.wait_for_selector("#fOdo")
+    ir(pg, "piezas"); pg.click("[data-act=add]"); pg.click("#fIt button.pri")
+    check(espera_texto(pg, "#fIt .msg", "Completa “Nombre”"), "modal sin mensaje")
+    sin_errores(pg); ctx.close()
+
+
+@caso("ODO", "O-01", "Odómetro: vacío y valor menor muestran aviso; válido actualiza")
+def _(b):
+    ctx, pg = listo(b, presets=False)
+    pg.click("#fOdo button"); check("Escribe" in pg.inner_text(".dash"), "sin aviso vacío")
+    pg.fill("#odo", "9000"); pg.click("#fOdo button"); check("menor" in pg.inner_text(".dash"), "sin aviso menor")
+    check(S(pg)["moto"]["km"] == 10000, "cambió con valor menor")
+    pg.fill("#odo", "10250"); pg.click("#fOdo button")
+    check("10.250" in pg.inner_text(".odo"), "no actualizó"); sin_errores(pg); ctx.close()
+
+
+# =====================================================================
+# PIEZ / HIST
+# =====================================================================
+@caso("PIEZ", "P-01", "Agregar pieza sin intervalo muestra error; con intervalo se guarda")
+def _(b):
+    ctx, pg = listo(b, presets=False); ir(pg, "piezas")
+    pg.click("[data-act=add]"); pg.fill("#iNom", "Rodamiento dirección"); pg.click("#fIt button.pri")
+    check("Indica" in pg.inner_text("#iMsg"), "aceptó sin intervalo")
+    pg.fill("#iKm", "10000"); pg.select_option("#iCat", "Ruedas y suspensión"); pg.click("#fIt button.pri")
+    check("Rodamiento dirección" in pg.inner_text("main"), "no aparece"); ctx.close()
+
+
+@caso("PIEZ", "P-02", "Editar y eliminar pieza (eliminar pide confirmación)")
+def _(b):
+    ctx, pg = listo(b); ir(pg, "piezas")
+    n0 = len(S(pg)["items"]); iid = S(pg)["items"][0]["id"]
+    pg.click(f"[data-act='edit:{iid}']"); pg.fill("#iNom", "Pieza editada"); pg.click("#fIt button.pri")
+    check(any(i["nombre"] == "Pieza editada" for i in S(pg)["items"]), "no editó")
+    pg.click(f"[data-act='edit:{iid}']"); pg.click("[data-act=delit]")
+    check(len(S(pg)["items"]) == n0, "borró sin confirmar")
+    pg.click("[data-act=delit]"); check(len(S(pg)["items"]) == n0 - 1, "no borró"); ctx.close()
+
+
+@caso("PIEZ", "P-03", "Filtro por categoría muestra solo esa categoría")
+def _(b):
+    ctx, pg = listo(b); ir(pg, "piezas")
+    pg.click("[data-act='f:Frenos']")
+    cats = pg.locator("main .card .cat").all_inner_texts()
+    check(cats and all(c == "Frenos" for c in cats) and len(cats) == 3, cats); ctx.close()
+
+
+@caso("PIEZ", "P-04", "Registrar cambio actualiza la pieza, el historial con costo y el odómetro si es mayor")
+def _(b):
+    ctx, pg = listo(b); ir(pg, "piezas")
+    it = [i for i in S(pg)["items"] if i["nombre"] == "Aceite de motor"][0]
+    pg.click(f"[data-act='done:{it['id']}']"); pg.fill("#dKm", "10300"); pg.fill("#dCo", "45000"); pg.fill("#dNo", "Motul 20W-50")
+    pg.click("#fDone button.pri")
+    s = S(pg); it2 = [i for i in s["items"] if i["id"] == it["id"]][0]
+    check(it2["ultKm"] == 10300 and s["moto"]["km"] == 10300, it2)
+    check(s["hist"][0]["costo"] == 45000 and s["hist"][0]["det"] == "Motul 20W-50", s["hist"]); ctx.close()
+
+
+@caso("HIST", "H-01", "Historial suma el gasto y borrar un registro pide confirmación")
+def _(b):
+    ctx, pg = listo(b); its = S(pg)["items"]
+    for i, c in [(its[0], 30000), (its[1], 15000)]:
+        ir(pg, "piezas"); pg.click(f"[data-act='done:{i['id']}']"); pg.fill("#dCo", str(c)); pg.click("#fDone button.pri")
+    ir(pg, "historial"); check("$45.000" in pg.inner_text(".stats"), pg.inner_text(".stats"))
+    hid = S(pg)["hist"][0]["id"]
+    pg.click(f"[data-act='delh:{hid}']"); check(len(S(pg)["hist"]) == 2, "borró sin confirmar")
+    pg.click(f"[data-act='delh:{hid}']"); check(len(S(pg)["hist"]) == 1, "no borró"); ctx.close()
+
+
+# =====================================================================
+# TANQ
+# =====================================================================
+def tanquear(pg, km, valor, gal, lleno=True, fh=None):
+    ir(pg, "tanqueos"); pg.click("main [data-act=tanq]")
+    if fh: pg.fill("#tFh", fh)
+    pg.fill("#tKm", str(km)); pg.fill("#tVal", str(valor)); pg.fill("#tGal", str(gal))
+    if not lleno: pg.uncheck("#tLl")
+    pg.click("#fTanq button.pri"); pg.wait_for_selector(".ov", state="detached")
+
+
+@caso("TANQ", "T-01", "Tanqueo exige valor pagado y guarda fecha y hora")
+def _(b):
+    ctx, pg = listo(b, presets=False); ir(pg, "tanqueos")
+    pg.click("main [data-act=tanq]"); pg.click("#fTanq button.pri")
+    check(pg.locator("#fTanq").count() == 1 and len(S(pg)["tanq"]) == 0 and not pg.evaluate("document.querySelector('#tVal').validity.valid"), "aceptó sin valor")
+    fh = pg.input_value("#tFh"); check(len(fh) == 16 and fh.startswith(fecha(0)), fh)
+    pg.click("[data-act=cerrar]"); tanquear(pg, 10000, 20000, 1.25, fh=fecha(-2) + "T07:30")
+    t = S(pg)["tanq"][0]; check(t["fh"] == fecha(-2) + "T07:30" and t["valor"] == 20000 and t["gal"] == 1.25, t)
+    check("7:30" in pg.inner_text(".hist"), "no muestra hora"); ctx.close()
+
+
+@caso("TANQ", "T-02", "Consumo, precio por galón y costo por km se muestran correctos")
+def _(b):
+    ctx, pg = listo(b, presets=False)
+    tanquear(pg, 10000, 20000, 2, fh=fecha(-4) + "T08:00")
+    tanquear(pg, 10080, 10000, 1, lleno=False, fh=fecha(-2) + "T08:00")
+    tanquear(pg, 10200, 20000, 2, fh=fecha(-1) + "T08:00")
+    txt = pg.inner_text("main")
+    check("66,7 km/gal" in txt and "$150" in txt and "$10.000/gal" in txt, txt[:400])
+    check(S(pg)["moto"]["km"] == 10200, "odómetro no subió"); sin_errores(pg); ctx.close()
+
+
+@caso("TANQ", "T-03", "Editar y borrar tanqueo (borrar pide confirmación)")
+def _(b):
+    ctx, pg = listo(b, presets=False); tanquear(pg, 10000, 20000, 2)
+    tid = S(pg)["tanq"][0]["id"]
+    pg.click(f"[data-act='etanq:{tid}']"); pg.fill("#tVal", "25000"); pg.click("#fTanq button.pri")
+    check(S(pg)["tanq"][0]["valor"] == 25000, "no editó")
+    pg.click(f"[data-act='deltq:{tid}']"); check(len(S(pg)["tanq"]) == 1, "borró sin confirmar")
+    pg.click(f"[data-act='deltq:{tid}']"); check(len(S(pg)["tanq"]) == 0, "no borró"); ctx.close()
+
+
+# =====================================================================
+# ALER
+# =====================================================================
+@caso("ALER", "AL-01", "Al pasar el km del aceite aparece alerta 'Vencido' y el contador en la barra")
+def _(b):
+    ctx, pg = listo(b)
+    pg.fill("#odo", "12100"); pg.click("#fOdo button")
+    ir(pg, "alertas"); txt = pg.inner_text("main")
+    check("Aceite de motor" in txt and "pasado por 100 km" in txt, txt[:300])
+    n = len([a for a in pg.evaluate("window.__moto.alertas()") if a["st"] != "info"])
+    check(pg.inner_text(".bnav .badge") == str(n), "contador distinto"); ctx.close()
+
+
+@caso("ALER", "AL-02", "SOAT a menos de 30 días y técnico-mecánica vencida generan alertas")
+def _(b):
+    ctx, pg = listo(b, soat=fecha(12), tecno=fecha(-3), presets=False); ir(pg, "alertas")
+    txt = pg.inner_text("main")
+    check("SOAT" in txt and "Vence en 12 días" in txt and "Vencido hace 3 días" in txt, txt[:400]); ctx.close()
+
+
+@caso("ALER", "AL-03", "El botón 'Registrar' de una alerta abre el registro de esa pieza")
+def _(b):
+    ctx, pg = listo(b); pg.fill("#odo", "12100"); pg.click("#fOdo button")
+    ir(pg, "alertas"); t = pg.inner_text("main .al.bad .t >> nth=0"); pg.click("main .al.bad button >> nth=0")
+    check(("Registrar: " + t) == pg.inner_text("#fDone h2"), (t, pg.inner_text("#fDone h2"))); ctx.close()
+
+
+# =====================================================================
+# RESP
+# =====================================================================
+@caso("RESP", "R-01", "Respaldo incluye moto, piezas, historial y tanqueos; restaurar inválido se rechaza")
+def _(b):
+    ctx, pg = listo(b); tanquear(pg, 10000, 20000, 2); ir(pg, "cuenta")
+    bk = json.loads(pg.input_value("#bk"))
+    check(set(bk) == {"moto", "items", "hist", "tanq"} and len(bk["tanq"]) == 1 and "cuenta" not in bk, list(bk))
+    pg.fill("#bk", "{no es json"); pg.click("[data-act=restaurar]")
+    check("no es un respaldo" in pg.inner_text("main"), "aceptó inválido"); ctx.close()
+
+
+@caso("RESP", "R-02", "Restaurar un respaldo válido reemplaza los datos y mantiene la cuenta")
+def _(b):
+    ctx, pg = listo(b); ir(pg, "cuenta")
+    bk = json.loads(pg.input_value("#bk")); bk["moto"]["modelo"] = "NKD 125"; bk["items"] = bk["items"][:3]
+    pg.fill("#bk", json.dumps(bk)); pg.click("[data-act=restaurar]")
+    s = S(pg); check(s["moto"]["modelo"] == "NKD 125" and len(s["items"]) == 3 and s["cuenta"]["usuario"] == "jose", "no restauró")
+    ctx.close()
+
+
+# =====================================================================
+# SEG
+# =====================================================================
+@caso("SEG", "S-01", "Texto con HTML/JS en pieza, moto y tanqueo se muestra como texto y no se ejecuta")
+def _(b):
+    ctx, pg = listo(b, presets=False)
+    x = '<img src=x onerror="window.__xss=1">"\'<b>'
+    ir(pg, "piezas"); pg.click("[data-act=add]"); pg.fill("#iNom", x); pg.fill("#iKm", "100"); pg.fill("#iNo", x); pg.click("#fIt button.pri")
+    ir(pg, "moto"); pg.click("[data-act=moto]"); pg.fill("#mMod", x); pg.fill("#mAce", x); pg.click("#fMoto button.pri")
+    ir(pg, "tanqueos"); pg.click("main [data-act=tanq]"); pg.fill("#tVal", "1"); pg.fill("#tEst", x); pg.click("#fTanq button.pri")
+    for t in ["inicio", "alertas", "piezas", "moto", "tanqueos", "historial", "cuenta"]:
+        ir(pg, t); time.sleep(.1)
+    check(pg.evaluate("window.__xss") is None, "se ejecutó el script")
+    ir(pg, "piezas"); check("<img src=x" in pg.inner_text("main"), "no se muestra como texto"); ctx.close()
+
+
+# =====================================================================
+# UI
+# =====================================================================
+TABS = ["inicio", "alertas", "tanqueos", "piezas", "historial", "moto", "cuenta"]
+
+
+@caso("UI", "UI-01", "Sin desbordamiento horizontal a 360 px en todas las pantallas y ventanas")
+def _(b):
+    ctx, pg = listo(b, soat=fecha(5)); tanquear(pg, 10000, 20000, 2)
+    pg.set_viewport_size({"width": 360, "height": 740}); malos = []
+    for t in TABS:
+        ir(pg, t)
+        if pg.evaluate("document.documentElement.scrollWidth>document.documentElement.clientWidth"): malos.append(t)
+    ir(pg, "tanqueos"); pg.click("main [data-act=tanq]")
+    if pg.evaluate("document.documentElement.scrollWidth>document.documentElement.clientWidth"): malos.append("modal")
+    check(not malos, "Desborda en: " + ", ".join(malos)); ctx.close()
+
+
+@caso("UI", "UI-02", "Celular: barra inferior visible; computador: pestañas arriba y barra oculta")
+def _(b):
+    ctx, pg = listo(b, presets=False)
+    check(pg.is_visible(".bnav") and not pg.is_visible("nav.tabs"), "móvil mal")
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    check(pg.is_visible("nav.tabs") and not pg.is_visible(".bnav"), "escritorio mal"); ctx.close()
+
+
+@caso("UI", "UI-03", "Rutas: cada pestaña abre su sección y una dirección inválida vuelve a Inicio")
+def _(b):
+    ctx, pg = listo(b, presets=False)
+    esperado = {"inicio": "Hola", "alertas": "Alertas", "tanqueos": "Tanqueos", "piezas": "Piezas", "historial": "Historial", "moto": "Mi moto", "cuenta": "Cuenta"}
+    for t, h in esperado.items():
+        ir(pg, t); check(pg.inner_text("main h1").startswith(h), (t, pg.inner_text("main h1")))
+    ir(pg, "no-existe"); check(pg.inner_text("main h1").startswith("Hola"), "no volvió"); ctx.close()
+
+
+@caso("UI", "UI-04", "Botones y enlaces táctiles de al menos 44 px de alto (buena práctica móvil)")
+def _(b):
+    ctx, pg = listo(b); tanquear(pg, 10000, 20000, 2); malos = set()
+    for t in TABS:
+        ir(pg, t)
+        for m in pg.evaluate("""[...document.querySelectorAll('button:not(.link),.bnav a,.pill')].filter(e=>e.offsetParent).map(e=>[e.textContent.trim().slice(0,20),Math.round(e.getBoundingClientRect().height)]).filter(x=>x[1]<44)"""):
+            malos.add(f"{m[0] or '(icono)'}={m[1]}px")
+    check(not malos, "Pequeños: " + ", ".join(sorted(malos))); ctx.close()
+
+
+@caso("UI", "UI-05", "Recorrido completo sin errores de JavaScript ni de consola")
+def _(b):
+    ctx, pg = listo(b, soat=fecha(3)); tanquear(pg, 10100, 20000, 2)
+    for t in TABS: ir(pg, t)
+    sin_errores(pg); ctx.close()
+
+
+# =====================================================================
+# A11Y
+# =====================================================================
+def axe(pg):
+    pg.add_script_tag(path=AXE)
+    r = pg.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21aa','best-practice']}).then(r=>r.violations.map(v=>v.id+' ('+v.impact+') x'+v.nodes.length+': '+v.nodes[0].target.join(' ')))")
+    return r
+
+
+@caso("A11Y", "AX-01", "Accesibilidad WCAG 2.1 AA en login y registro de moto")
+def _(b):
+    ctx, pg = nueva(b); ir(pg); v = axe(pg)
+    registrar(pg); v += axe(pg)
+    check(not v, "; ".join(v)); ctx.close()
+
+
+@caso("A11Y", "AX-02", "Accesibilidad WCAG 2.1 AA en todas las secciones y en una ventana")
+def _(b):
+    ctx, pg = listo(b, soat=fecha(5)); tanquear(pg, 10000, 20000, 2); v = []
+    for t in TABS:
+        ir(pg, t); v += [t + ": " + x for x in axe(pg)]
+    ir(pg, "piezas"); pg.click("[data-act=add]"); v += ["modal: " + x for x in axe(pg)]
+    check(not v, "; ".join(sorted(set(v)))); ctx.close()
+
+
+# =====================================================================
+# PWA
+# =====================================================================
+@caso("PWA", "PWA-01", "manifest.json válido con nombre, colores, inicio y íconos 192/512 existentes")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = nueva(b); ir(pg)
+    m = pg.evaluate("fetch('manifest.json').then(r=>r.json())")
+    for k in ["name", "short_name", "start_url", "display", "theme_color", "background_color", "icons"]:
+        check(k in m, "falta " + k)
+    tam = pg.evaluate("""Promise.all(%s.map(i=>new Promise(r=>{const im=new Image();im.onload=()=>r(i.sizes==im.naturalWidth+'x'+im.naturalHeight);im.onerror=()=>r(false);im.src=i.src})))""" % json.dumps(m["icons"]))
+    check(all(tam) and {i["sizes"] for i in m["icons"]} >= {"192x192", "512x512"}, tam); ctx.close()
+
+
+@caso("PWA", "PWA-02", "Service worker registrado y la app abre sin internet")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = listo(b, presets=False)
+    pg.wait_for_function("navigator.serviceWorker.controller!==null||navigator.serviceWorker.ready.then(()=>true)")
+    pg.reload(); pg.wait_for_function("navigator.serviceWorker.controller!==null", timeout=8000)
+    ctx.set_offline(True); pg.goto(BASE + "?test#moto"); pg.wait_for_selector("main h1")
+    check("Boxer CT100" in pg.inner_text("main"), "no cargó sin internet"); ctx.close()
+
+
+@caso("PWA", "PWA-03", "Notificaciones (permiso simulado): activar, probar y no repetir la misma alerta el mismo día")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = nueva(b)
+    ctx.add_init_script("""
+      window.__notis=[];
+      Object.defineProperty(Notification,'permission',{get:()=>'granted'});
+      Notification.requestPermission=()=>Promise.resolve('granted');
+      ServiceWorkerRegistration.prototype.showNotification=function(t,o){window.__notis.push(t+' | '+o.body);return Promise.resolve()};
+    """)
+    registrar(pg); moto(pg, soat=fecha(4), presets=False)
+    pg.wait_for_function("navigator.serviceWorker.ready.then(()=>true)")
+    ir(pg, "cuenta"); pg.click("[data-noti=activar]"); pg.wait_for_function("window.__notis.length>0", timeout=5000)
+    n1 = pg.evaluate("window.__notis.slice()")
+    check(any("SOAT" in t and "Vence en 4 días" in t for t in n1), n1)
+    check("activadas" in pg.inner_text("main").lower(), "no muestra estado")
+    pg.reload(); pg.wait_for_selector("main h1"); time.sleep(1)
+    check(pg.evaluate("window.__notis.length") == 0, "repitió la alerta el mismo día")
+    pg.click("[data-noti=probar]"); pg.wait_for_function("window.__notis.length>0", timeout=5000)
+    ctx.close()
+
+
+# =====================================================================
+def main():
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        for fn in CASOS:
+            mod, cid, desc = fn._meta; t0 = time.time()
+            try:
+                fn(b); est, det = "PASA", ""
+            except Fallo as e:
+                s = str(e); est, det = ("OMITIDA", s) if s.startswith("OMITIDA") else ("FALLA", s)
+            except Exception as e:
+                est, det = "FALLA", f"{type(e).__name__}: {str(e).splitlines()[0][:300]}"
+            RES.append({"modulo": mod, "id": cid, "desc": desc, "estado": est, "detalle": det, "ms": int((time.time() - t0) * 1000)})
+            print(f"[{est:7}] {cid:7} {desc}" + (f"\n          -> {det[:400]}" if det else ""))
+        b.close()
+    json.dump(RES, open(OUT, "w"), ensure_ascii=False, indent=1)
+    c = {k: sum(r["estado"] == k for r in RES) for k in ["PASA", "FALLA", "OMITIDA"]}
+    print(f"\nTotal {len(RES)} · Pasan {c['PASA']} · Fallan {c['FALLA']} · Omitidas {c['OMITIDA']}")
+    sys.exit(1 if c["FALLA"] else 0)
+
+
+if __name__ == "__main__":
+    main()

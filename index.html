@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BikeX</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#05070b">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@400;600&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: taller nocturno, directo, como el tablero de una moto
+   IDEA: tablero/odómetro + hoja de servicio del taller
+   PICTURE: odómetro grande y tarjetas de piezas con barra de desgaste
+   COLOUR and TYPE: grafito, rojo-naranja señal; verde/amarillo/rojo de estado; Barlow Condensed + JetBrains Mono
+   LAYOUT: cabecera con pestañas (barra inferior en celular), una columna de contenido */
+:root{color-scheme:dark;--bg:#05070b;--pan:#0d1320;--pan2:#131c2e;--line:#1f2b42;--ink:#eef2f8;--mut:#8e9bb3;--acc:#1769ff;--acc2:#009efd;--ok:#3ecf74;--warn:#f2c230;--bad:#ff4d4d}
+*{box-sizing:border-box;min-width:0}.sprite{position:absolute}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:900px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px) 110px}
+h1,h2,h3{font-family:"Barlow Condensed",sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,6vw,44px)}h2{font-size:26px;margin:30px 0 12px}h3,h2.h3{font-size:22px;margin:0}
+.mut{color:var(--mut)}.sm{font-size:14px}.mono{font-family:"JetBrains Mono",monospace}
+header.top{position:sticky;top:0;z-index:5;background:rgba(5,7,11,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.topin{max-width:900px;margin:0 auto;padding:10px max(4vw,14px);display:flex;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font:700 20px "Barlow Condensed",sans-serif;margin-right:auto}
+.brand img{width:34px;height:34px;border-radius:9px}.brand{font-style:italic;letter-spacing:.01em}.brand .x{color:var(--acc2)}
+nav.tabs{display:flex;gap:4px}
+nav.tabs a,.bnav a{color:var(--mut);text-decoration:none;font-weight:600;border-radius:10px;display:flex;align-items:center;gap:6px;position:relative}
+nav.tabs a{padding:8px 12px;font-size:15px}
+nav.tabs a.on,.bnav a.on{color:var(--ink)}nav.tabs a.on{background:var(--pan2)}
+.badge{background:var(--bad);color:#fff;font:600 11px "JetBrains Mono",monospace;border-radius:99px;padding:1px 6px;min-width:18px;text-align:center}
+.av{width:40px;height:40px;border-radius:50%;background:var(--pan2);border:1px solid var(--line);display:grid;place-items:center;font-weight:700;color:var(--acc2);cursor:pointer;flex:none}
+.bnav{display:none}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.dash{background:radial-gradient(120% 90% at 85% 0%,#0b2a5c 0%,transparent 60%),var(--pan);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,28px);margin-top:16px;display:grid;gap:16px}
+.odo{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.odo b{font:600 clamp(44px,12vw,80px)/1 "JetBrains Mono",monospace;color:#fff;text-shadow:0 0 24px rgba(0,158,253,.4)}
+.odo span{font:600 20px "JetBrains Mono",monospace;color:var(--acc2)}
+.sum{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;min-height:44px;border-radius:99px;padding:6px 14px;font-weight:600;font-size:14px;background:var(--pan2);border:1px solid var(--line);color:var(--ink);text-decoration:none}
+.pill i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin:4px 0 14px}
+.chips button{flex:none;min-height:44px;border-radius:99px}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.between{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+input,select,textarea{font:16px Barlow,sans-serif;color:var(--ink);background:#0b0e11;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--acc2);outline-offset:1px}
+button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--pan2);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;box-shadow:0 0 18px rgba(23,105,255,.35)}
+button.ghost{background:transparent}button.red{color:var(--bad)}
+button.link{background:none;border:0;padding:0;min-height:44px;color:#4d9bff;text-decoration:underline}
+.odoin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;max-width:440px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.card.bad{border-color:rgba(255,77,77,.55)}.card.warn{border-color:rgba(242,194,48,.45)}
+.ch{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.cat{font-size:13px;color:var(--mut);margin-bottom:2px}
+.tag{font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.tag.ok{background:rgba(62,207,116,.14);color:var(--ok)}.tag.warn{background:rgba(242,194,48,.14);color:var(--warn)}.tag.bad{background:rgba(255,77,77,.16);color:var(--bad)}.tag.info{background:rgba(139,151,163,.16);color:var(--mut)}
+.bar{height:10px;background:#0b0e11;border-radius:99px;overflow:hidden;margin:12px 0 8px;border:1px solid var(--line)}
+.bar div{height:100%;border-radius:99px;transition:width .6s}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:4px 16px;font-size:14px;color:var(--mut)}
+.meta b,.num{color:var(--ink);font-family:"JetBrains Mono",monospace;font-weight:600;white-space:nowrap}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.al{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--pan);border:1px solid var(--line);border-left:4px solid var(--mut);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.al.bad{border-left-color:var(--bad)}.al.warn{border-left-color:var(--warn)}.al.ok{border-left-color:var(--ok)}
+.al svg{width:24px;height:24px}
+.al .t{font-weight:600}.al .s{font-size:14px;color:var(--mut)}
+.ficha{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ficha div{background:var(--pan);padding:12px 14px}
+.ficha span{display:block;font-size:13px;color:var(--mut)}
+.ficha b{font-weight:600;font-size:17px}
+.plate{display:inline-block;background:#f5d000;color:#111;font:700 22px "JetBrains Mono",monospace;padding:4px 14px;border-radius:6px;border:2px solid #111;letter-spacing:.06em}
+.hist{list-style:none;padding:0;margin:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.hist li{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);font-size:15px;background:var(--pan)}
+.hist li:first-child{border-top:0}
+.hist .k{font-family:"JetBrains Mono",monospace;white-space:nowrap;text-align:right;font-size:14px}
+.hist button{min-height:44px;min-width:44px;padding:0 10px;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.stat{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px}
+.stat b{display:block;font:600 24px "JetBrains Mono",monospace}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.65);display:grid;place-items:center;padding:14px;z-index:20}
+.dlg{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(520px,100%);max-height:92vh;overflow:auto;display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.msg{font-size:14px;color:var(--warn);min-height:1em}.inv{border-color:var(--bad)!important;box-shadow:0 0 0 2px rgba(255,77,77,.35)}.dash .msg:empty{display:none}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mut)}
+.auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(90% 60% at 50% 0%,#0b2a5c 0%,transparent 70%)}
+.authbox{width:min(420px,100%);display:grid;gap:14px}
+.authbox .logo{width:128px;height:128px;margin:0 auto;border-radius:28px;box-shadow:0 0 40px rgba(0,158,253,.25)}
+.authbox h1{text-align:center}
+.authbox form{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:22px;display:grid;gap:12px}
+.note{font-size:13px;color:var(--mut);text-align:center}
+textarea{min-height:110px;font:13px "JetBrains Mono",monospace}
+@media(max-width:720px){nav.tabs{display:none}
+ .bnav{display:grid;grid-template-columns:repeat(6,1fr);position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(5,7,11,.96);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+ .bnav a{flex-direction:column;gap:2px;font-size:10.5px;padding:4px 0;min-height:48px;justify-content:center}
+ .bnav .badge{position:absolute;top:0;left:calc(50% + 6px)}
+ .hist li{grid-template-columns:minmax(0,1fr) auto}.hist li .d{grid-column:1/-1;font-size:13px;color:var(--mut)}
+ .g2{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.bar div{transition:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+ <symbol id="ic-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol>
+ <symbol id="ic-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></symbol>
+ <symbol id="ic-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5L22 14l-8 8-2.3-2.3a4 4 0 0 0-5-5L4 12l2.3-2.3a4 4 0 0 0 5 5"/><path d="M14.7 6.3L12 3.6 9.3 6.3"/></symbol>
+ <symbol id="ic-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+ <symbol id="ic-moto" viewBox="0 0 24 24"><circle cx="5" cy="16" r="3.5"/><circle cx="19" cy="16" r="3.5"/><path d="M5 16l4-6h5l3 6M9 10l-1-3H6M14 10l2-3h3"/></symbol>
+ <symbol id="ic-fuel" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M4 10h11"/><path d="M15 8l3 3v7a1.5 1.5 0 0 0 3 0V9l-3-3"/></symbol>
+ <symbol id="ic-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
+ <symbol id="ic-doc" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/></symbol>
+ <symbol id="ic-gauge" viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></symbol>
+</svg>
+<div id="app"><main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="BikeX" width="128" height="128"><h1>BikeX</h1><p class="note" id="boot">Cargando tus datos…</p></div></main></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const parseF=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const diasHasta=s=>Math.round((parseF(s)-parseF(hoy()))/864e5);
+const fF=s=>s?parseF(s).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'}):'—';
+const nK=n=>Math.round(+n||0).toLocaleString('es-CO');
+const cop=n=>'$'+Math.round(+n||0).toLocaleString('es-CO');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const ahora=()=>{const d=new Date();return hoy()+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
+const fFH=s=>{if(!s)return '—';const [d,t]=s.split('T');const [hh,mm]=(t||'0:0').split(':').map(Number);const x=parseF(d);x.setHours(hh,mm);return x.toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})+' · '+x.toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'})};
+const n1=n=>(+n||0).toLocaleString('es-CO',{maximumFractionDigits:1});
+const ic=n=>`<svg class="i"><use href="#ic-${n}"/></svg>`;
+
+const CATS=['Motor','Transmisión','Frenos','Ruedas y suspensión','Eléctrico','General'];
+// [nombre, categoría, cada km, cada meses, nota]
+const PRESETS=[
+ ['Aceite de motor','Motor',2000,3,'Mineral ~2.000 km; semisintético o sintético 3.000–4.000 km. Sigue el manual.'],
+ ['Filtro de aceite','Motor',4000,6,'Muchos lo cambian cada 2 cambios de aceite.'],
+ ['Filtro de aire','Motor',6000,12,'Antes si ruedas en zonas de polvo o arena.'],
+ ['Bujía','Motor',8000,0,''],
+ ['Calibración de válvulas','Motor',8000,0,'Hacerla en taller de confianza.'],
+ ['Limpieza de carburador / inyector','Motor',10000,0,''],
+ ['Refrigerante','Motor',0,24,'Solo si tu moto es refrigerada por líquido. Si no, elimina esta pieza.'],
+ ['Lubricar y tensar cadena','Transmisión',500,0,'Más seguido con lluvia o polvo.'],
+ ['Kit de arrastre (cadena, piñón, corona)','Transmisión',15000,0,''],
+ ['Cauchos del amortiguador de corona','Transmisión',15000,0,''],
+ ['Guaya de clutch (lubricar/ajustar)','Transmisión',3000,0,''],
+ ['Pastillas freno delantero (revisión)','Frenos',5000,0,'Cambiar si quedan menos de ~2 mm de material.'],
+ ['Pastillas o bandas freno trasero (revisión)','Frenos',5000,0,''],
+ ['Líquido de frenos','Frenos',0,24,'Por tiempo, aunque ruedes poco.'],
+ ['Rodamientos rueda delantera','Ruedas y suspensión',20000,0,'Revisa juego y ruido en cada mantenimiento general.'],
+ ['Rodamientos rueda trasera','Ruedas y suspensión',20000,0,'Revisa juego y ruido en cada mantenimiento general.'],
+ ['Rodamientos de dirección (revisión y engrase)','Ruedas y suspensión',10000,0,''],
+ ['Aceite de barras (suspensión delantera)','Ruedas y suspensión',15000,24,''],
+ ['Presión de llantas','Ruedas y suspensión',0,1,'Revisa en frío, al menos una vez al mes.'],
+ ['Llanta delantera','Ruedas y suspensión',15000,0,'Cambiar antes si llega al testigo de desgaste.'],
+ ['Llanta trasera','Ruedas y suspensión',12000,0,'Cambiar antes si llega al testigo de desgaste.'],
+ ['Batería (revisión)','Eléctrico',0,6,''],
+ ['Luces, pito y direccionales','Eléctrico',0,1,''],
+ ['Mantenimiento general','General',5000,6,'Revisión completa en taller.']
+];
+const TABS=[['inicio','Inicio','home'],['alertas','Alertas','bell'],['tanqueos','Tanqueos','fuel'],['piezas','Piezas','wrench'],['historial','Historial','list'],['moto','Mi moto','moto']];
+
+const vacio=()=>({v:2,ts:0,cuenta:null,moto:null,items:[],hist:[],tanq:[]});
+let S=vacio(),ref=null,modo='local',sesion=false,modal=null,filtro='Todos',msgs={},cargado=false;
+let writing=false,dirty=false,wT=null,remoto=null;
+
+// ---------- almacenamiento ----------
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+function migrarV1(){
+ const o=lsGet('motoMant');if(!o||!o.moto||S.moto)return;
+ S.moto={marca:'',modelo:o.moto.nombre||'Mi moto',anio:'',placa:'',cc:'',color:'',aceite:'',refrig:'Aire',compra:'',soat:'',tecno:'',km:o.moto.km||0,kmFecha:hoy()};
+ S.items=(o.items||[]).map(i=>({...i,cat:'General'}));
+ S.hist=(o.hist||[]).map(h=>({id:uid(),f:h.f,km:h.km,n:h.n,costo:0}));
+}
+async function flush(){
+ lsSet('motoApp2',S);
+ if(!ref)return;
+ if(writing){dirty=true;return}
+ writing=true;
+ try{await ref.set(JSON.parse(JSON.stringify(S)))}
+ catch(e){
+  if(e&&e.code==='unavailable'){await new Promise(r=>setTimeout(r,800+Math.random()*800));try{await ref.set(JSON.parse(JSON.stringify(S)))}catch(e2){aviso('No se pudo guardar en la nube. Quedó guardado en este dispositivo.')}}
+  else aviso('No se pudo guardar en la nube. Quedó guardado en este dispositivo.');
+ }
+ writing=false;
+ if(dirty){dirty=false;flush()}
+}
+function save(){if(S.moto&&S.moto.km!=null)S.items.forEach(i=>{if(i.ultKm==null)i.ultKm=S.moto.km});S.ts=Date.now();lsSet('motoApp2',S);clearTimeout(wT);wT=setTimeout(flush,500);render()}
+function aviso(t){msgs.global=t;render()}
+
+async function hashPw(pw,salt){
+ const txt=salt+':'+pw;
+ try{const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt));return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}
+ catch(e){let h=2166136261;for(const c of txt){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0}return 'f'+h.toString(16)}
+}
+
+async function iniciar(){
+ const loc=lsGet('motoApp2');
+ let db=null,user=null,id=null;
+ try{
+  const cl=window.claude;
+  if(cl&&cl.use){[db,user]=await Promise.all([cl.use('db'),cl.use('user')]);if(user&&user.id)id=await user.id()}
+ }catch(e){}
+ if(db&&id){
+  try{
+   ref=db.doc('data/users/'+id+'/app');modo='nube';
+   const snap=await Promise.race([ref.get(),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),10000))]);
+   if(snap.exists)S={...vacio(),...snap.data()};
+   if(loc&&loc.ts>S.ts)S=loc;
+   remoto=ref.onSnapshot(sn=>{if(!sn.exists||sn.metadata.hasPendingWrites)return;const d=sn.data();if(d&&d.ts>S.ts){S={...vacio(),...JSON.parse(JSON.stringify(d))};if(!modal)render()}},()=>{});
+  }catch(e){ref=null;modo='local';if(loc)S=loc;msgs.global='No se pudo conectar con la nube; usando los datos de este dispositivo.'}
+ }else{modo='local';if(loc)S=loc}
+ migrarV1();
+ try{sesion=sessionStorage.getItem('motoSes')===(S.cuenta&&S.cuenta.usuario)}catch(e){}
+ cargado=true;render();
+}
+
+// ---------- cálculos ----------
+function calc(it){
+ const km=S.moto.km;let pk=0,pt=0,restK=null,restD=null;
+ if(it.cadaKm>0&&km!=null&&it.ultKm!=null){const u=km-it.ultKm;pk=u/it.cadaKm;restK=it.cadaKm-u}
+ if(it.cadaMeses>0){const tot=it.cadaMeses*30.44,dias=-diasHasta(it.ultFecha);pt=dias/tot;restD=Math.round(tot-dias)}
+ const p=Math.max(pk,pt);
+ return {p,restK,restD,st:p>=1?'bad':p>=.8?'warn':'ok'};
+}
+const LBL={ok:'Al día',warn:'Pronto',bad:'Vencido'};
+const COL={ok:'var(--ok)',warn:'var(--warn)',bad:'var(--bad)'};
+function docEstado(f){if(!f)return null;const d=diasHasta(f);return {d,st:d<0?'bad':d<=30?'warn':'ok'}}
+function alertas(){
+ const A=[];
+ S.items.forEach(it=>{const c=calc(it);if(c.st!=='ok'){
+  const r=[];if(c.restK!==null)r.push(c.restK>=0?`faltan ${nK(c.restK)} km`:`pasado por ${nK(-c.restK)} km`);
+  if(c.restD!==null)r.push(c.restD>=0?`faltan ${c.restD} días`:`pasado por ${-c.restD} días`);
+  A.push({st:c.st,p:c.p+(c.st==='bad'?10:0),icon:'wrench',t:it.nombre,s:it.cat+' · '+r.join(' · '),act:'done:'+it.id,btn:'Registrar'})}});
+ [['soat','SOAT'],['tecno','Revisión técnico-mecánica']].forEach(([k,n])=>{const e=docEstado(S.moto[k]);
+  if(e&&e.st!=='ok')A.push({st:e.st,p:e.st==='bad'?20:5,icon:'doc',t:n,s:e.d<0?`Vencido hace ${-e.d} días (${fF(S.moto[k])})`:`Vence en ${e.d} días (${fF(S.moto[k])})`,act:'moto',btn:'Actualizar'})});
+ const dk=S.moto.kmFecha?-diasHasta(S.moto.kmFecha):99;
+ if(S.moto.km==null)A.push({st:'info',p:0,icon:'gauge',t:'Registra el kilometraje',s:'Las alertas por km empiezan cuando escribas el kilometraje de tu moto.',act:'tab:inicio',btn:'Ir'});
+ else if(dk>=14)A.push({st:'info',p:0,icon:'gauge',t:'Actualiza el kilometraje',s:`Última actualización hace ${dk} días. Las alertas por km dependen de este dato.`,act:'tab:inicio',btn:'Ir'});
+ return A.sort((a,b)=>b.p-a.p);
+}
+
+// ---------- tanqueos ----------
+function statsT(){
+ const T=[...(S.tanq||[])].sort((a,b)=>a.km-b.km||a.fh.localeCompare(b.fh));
+ const cons={};let ult=-1;
+ T.forEach((t,i)=>{if(!t.lleno)return;if(ult>=0){const km=t.km-T[ult].km,gal=T.slice(ult+1,i+1).reduce((a,x)=>a+(+x.gal||0),0);if(km>0&&gal>0)cons[t.id]=km/gal}ult=i});
+ const cv=Object.values(cons),prom=cv.length?cv.reduce((a,b)=>a+b,0)/cv.length:0;
+ const mes=hoy().slice(0,7),año=hoy().slice(0,4);
+ const gMes=T.filter(t=>t.fh.startsWith(mes)).reduce((a,t)=>a+(+t.valor||0),0);
+ const gAño=T.filter(t=>t.fh.startsWith(año)).reduce((a,t)=>a+(+t.valor||0),0);
+ const gTot=T.reduce((a,t)=>a+(+t.valor||0),0),galTot=T.reduce((a,t)=>a+(+t.gal||0),0);
+ const kmR=T.length>1?T[T.length-1].km-T[0].km:0;
+ const costoKm=kmR>0?T.slice(0,-1).reduce((a,t)=>a+(+t.valor||0),0)/kmR:0;
+ const last=[...T].sort((a,b)=>b.fh.localeCompare(a.fh))[0];
+ return {cons,prom,gMes,gAño,gTot,galTot,costoKm,last,n:T.length};
+}
+function vTanq(){
+ const st=statsT(),T=[...(S.tanq||[])].sort((a,b)=>b.fh.localeCompare(a.fh));
+ return `<div class="between"><h1>Tanqueos</h1><button class="pri" data-act="tanq">⛽ Registrar tanqueo</button></div>
+ <p class="mut">Cada tanqueo con fecha, hora, valor y kilometraje. Marca “tanque lleno” para calcular el consumo real.</p>
+ <div class="stats">
+  <div class="stat"><span class="sm mut">Gastado este mes</span><b>${cop(st.gMes)}</b></div>
+  <div class="stat"><span class="sm mut">Gastado en ${hoy().slice(0,4)}</span><b>${cop(st.gAño)}</b></div>
+  <div class="stat"><span class="sm mut">Consumo promedio</span><b>${st.prom?n1(st.prom)+' km/gal':'—'}</b></div>
+  <div class="stat"><span class="sm mut">Costo por km</span><b>${st.costoKm?cop(st.costoKm):'—'}</b></div>
+  <div class="stat"><span class="sm mut">Galones en total</span><b>${n1(st.galTot)}</b></div>
+  <div class="stat"><span class="sm mut">Último tanqueo</span><b style="font-size:17px">${st.last?fFH(st.last.fh):'—'}</b></div>
+ </div>
+ ${!st.prom&&st.n?'<p class="sm mut">El consumo aparece cuando registres dos tanqueos con tanque lleno.</p>':''}
+ <h2>Registro</h2>
+ ${T.length?`<ul class="hist">${T.map(t=>`<li><span class="d">${fFH(t.fh)}</span><span><b>${cop(t.valor)}</b>${t.gal?` · ${n1(t.gal)} gal`:''}${t.gal&&t.valor?` · ${cop(t.valor/t.gal)}/gal`:''}<br><span class="sm mut">${esc([t.tipo,t.lleno?'Tanque lleno':'Parcial',t.est,t.nota].filter(Boolean).join(' · '))}${st.cons[t.id]?` · <b style="color:var(--ok)">${n1(st.cons[t.id])} km/gal</b>`:''}</span></span><span class="k">${nK(t.km)} km</span><span class="row" style="gap:4px;flex-wrap:nowrap"><button class="ghost" data-act="etanq:${esc(t.id)}" aria-label="Editar tanqueo">✎</button><button class="ghost red" data-act="deltq:${esc(t.id)}" aria-label="Borrar tanqueo">${msgs.deltq===t.id?'¿Borrar?':'✕'}</button></span></li>`).join('')}</ul>`:'<div class="empty">Aún no hay tanqueos. Registra el primero con “⛽ Registrar tanqueo”.</div>'}`;
+}
+function tanqForm(t){
+ const n=!t;t=t||{fh:ahora(),km:S.moto.km??'',valor:'',gal:'',tipo:'Corriente',lleno:true,est:'',nota:''};
+ return `<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fTanq"><h2 style="margin:0">${n?'Registrar tanqueo':'Editar tanqueo'}</h2>
+ <div class="g2"><label>Fecha y hora<input id="tFh" type="datetime-local" required value="${esc(t.fh)}"></label>
+ <label>Kilometraje (odómetro)<input id="tKm" type="number" inputmode="numeric" min="0" required value="${esc(t.km)}"></label></div>
+ <div class="g2"><label>Valor pagado ($)<input id="tVal" type="number" inputmode="numeric" min="0" required value="${esc(t.valor)}" placeholder="Ej. 20000"></label>
+ <label>Galones (opcional)<input id="tGal" type="number" inputmode="decimal" min="0" step="0.001" value="${esc(t.gal)}" placeholder="Ej. 1.25"></label></div>
+ <div class="g2"><label>Combustible<select id="tTipo">${['Corriente','Extra'].map(o=>`<option${t.tipo===o?' selected':''}>${o}</option>`).join('')}</select></label>
+ <label>Estación (opcional)<input id="tEst" value="${esc(t.est)}" placeholder="Ej. Terpel Av. La Marina"></label></div>
+ <label class="row" style="display:flex"><input type="checkbox" id="tLl" ${t.lleno?'checked':''} style="width:22px;min-height:22px"> <span>Tanque lleno (necesario para calcular el consumo)</span></label>
+ <label>Nota (opcional)<input id="tNo" value="${esc(t.nota)}"></label>
+ <div class="msg" id="tMsg"></div>
+ <div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`;
+}
+
+
+// ---------- vistas de acceso ----------
+function vAuth(){
+ const reg=!S.cuenta;
+ return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="BikeX" width="128" height="128">
+ <h1>${reg?'Crea tu cuenta':'Iniciar sesión'}</h1>
+ ${reg?`<form novalidate id="fReg" autocomplete="on">
+   <label>Tu nombre<input id="rNom" required autocomplete="name"></label>
+   <label>Usuario<input id="rUsu" required autocomplete="username" autocapitalize="none"></label>
+   <label>Contraseña (mín. 4 caracteres)<input id="rPw" type="password" required minlength="4" autocomplete="new-password"></label>
+   <label>Repite la contraseña<input id="rPw2" type="password" required autocomplete="new-password"></label>
+   <div class="msg">${esc(msgs.auth||'')}</div>
+   <button class="pri">Crear cuenta</button></form>`
+ :`<form novalidate id="fLog" autocomplete="on">
+   <label>Usuario<input id="lUsu" required autocomplete="username" autocapitalize="none" value="${esc(S.cuenta.usuario)}"></label>
+   <label>Contraseña<input id="lPw" type="password" required autocomplete="current-password"></label>
+   <div class="msg">${esc(msgs.auth||'')}</div>
+   <button class="pri">Entrar</button>
+   <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
+ <p class="note">BikeX v1.4 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ </div></main>${modal?modal.html:''}`;
+}
+function camposMoto(m){
+ m=m||{};const v=k=>esc(m[k]??'');
+ return `<div class="g2"><label>Marca<input id="mMar" required value="${v('marca')}" placeholder="Ej. Bajaj"></label>
+ <label>Modelo<input id="mMod" required value="${v('modelo')}" placeholder="Ej. Pulsar NS 200"></label></div>
+ <div class="g2"><label>Año<input id="mAnio" type="number" inputmode="numeric" min="1950" max="2100" value="${v('anio')}"></label>
+ <label>Placa<input id="mPla" value="${v('placa')}" placeholder="ABC12D" style="text-transform:uppercase"></label></div>
+ <div class="g2"><label>Cilindraje (cc)<input id="mCc" type="number" inputmode="numeric" min="0" value="${v('cc')}"></label>
+ <label>Color<input id="mCol" value="${v('color')}"></label></div>
+ <div class="g2"><label>Aceite que usa<input id="mAce" value="${v('aceite')}" placeholder="Ej. 20W-50 mineral, 1,2 L"></label>
+ <label>Refrigeración<select id="mRef">${['Aire','Aceite','Líquido'].map(o=>`<option${m.refrig===o?' selected':''}>${o}</option>`).join('')}</select></label></div>
+ <label>Kilometraje actual (opcional)<input id="mKm" type="number" inputmode="numeric" min="0" value="${v('km')}" placeholder="Puedes agregarlo después"></label>
+ <div class="g2"><label>SOAT vence<input id="mSoat" type="date" value="${v('soat')}"></label>
+ <label>Técnico-mecánica vence<input id="mTec" type="date" value="${v('tecno')}"></label></div>
+ <label>Fecha de compra (opcional)<input id="mCom" type="date" value="${v('compra')}" max="${hoy()}"></label>`;
+}
+function leerMoto(){
+ return {marca:$('#mMar').value.trim(),modelo:$('#mMod').value.trim(),anio:$('#mAnio').value,placa:$('#mPla').value.trim().toUpperCase(),cc:$('#mCc').value,color:$('#mCol').value.trim(),aceite:$('#mAce').value.trim(),refrig:$('#mRef').value,km:$('#mKm').value===''?null:+$('#mKm').value,soat:$('#mSoat').value,tecno:$('#mTec').value,compra:$('#mCom').value};
+}
+function vSetup(){
+ return `<main class="auth"><div class="authbox" style="width:min(560px,100%)"><img class="logo" src="logo.png" alt="BikeX" width="128" height="128">
+ <h1>Registra tu moto</h1>
+ <form novalidate id="fSetup">${camposMoto()}
+  <label class="row" style="display:flex"><input type="checkbox" id="sPre" checked style="width:22px;min-height:22px"> <span>Cargar la lista completa de mantenimiento (aceite, rodamientos, frenos, llantas…). Podrás editarla.</span></label>
+  <button class="pri">Guardar moto</button></form></div></main>`;
+}
+
+// ---------- vistas principales ----------
+function card({it,p,restK,restD,st}){
+ const w=Math.min(100,Math.max(3,p*100)),parts=[];
+ if(restK!==null)parts.push(`<span>${restK>=0?'Faltan':'Pasado por'} <b>${nK(Math.abs(restK))} km</b></span>`);
+ if(restD!==null)parts.push(`<span>${restD>=0?'Faltan':'Pasado por'} <b>${Math.abs(restD)} días</b></span>`);
+ const cada=[it.cadaKm?nK(it.cadaKm)+' km':'',it.cadaMeses?it.cadaMeses+(it.cadaMeses==1?' mes':' meses'):''].filter(Boolean).join(' o ');
+ return `<article class="card ${st}"><div class="ch"><div><div class="cat">${esc(it.cat||'General')}</div><h2 class="h3">${esc(it.nombre)}</h2></div><span class="tag ${st}">${LBL[st]}</span></div>
+ <div class="bar"><div style="width:${w}%;background:${COL[st]}"></div></div>
+ <div class="meta">${parts.join('')}<span>Cada <b>${esc(cada)}</b></span><span>Último: <b>${it.ultKm==null?'pendiente':nK(it.ultKm)+' km'}</b> · ${fF(it.ultFecha)}</span></div>
+ ${it.nota?`<div class="sm mut" style="margin-top:6px">${esc(it.nota)}</div>`:''}
+ <div class="acts"><button class="pri" data-act="done:${esc(it.id)}">✓ Registrar cambio</button><button class="ghost" data-act="edit:${esc(it.id)}">Editar</button></div></article>`;
+}
+function alHtml(a){
+ return `<div class="al ${a.st}"><span style="color:${a.st==='bad'?'var(--bad)':a.st==='warn'?'var(--warn)':'var(--mut)'}">${ic(a.icon)}</span><div><div class="t">${esc(a.t)}</div><div class="s">${esc(a.s)}</div></div><button data-act="${esc(a.act)}">${a.btn}</button></div>`;
+}
+function vInicio(L,A){
+ const cnt={ok:0,warn:0,bad:0};L.forEach(x=>cnt[x.st]++);
+ const prox=L.slice(0,3);
+ return `<h1>Hola, ${esc(S.cuenta.nombre.split(' ')[0])}</h1>
+ <p class="mut" style="margin:4px 0 0">${esc([S.moto.marca,S.moto.modelo].filter(Boolean).join(' '))}${S.moto.placa?' · '+esc(S.moto.placa):''}</p>
+ <section class="dash">
+  <div><div class="mut sm">Kilometraje actual · ${S.moto.km==null?'sin registrar':'actualizado '+fF(S.moto.kmFecha)}</div><div class="odo"><b>${S.moto.km==null?'—':nK(S.moto.km)}</b><span>km</span></div></div>
+  <form novalidate class="odoin" id="fOdo"><input id="odo" type="number" inputmode="numeric" min="0" placeholder="Nuevo km del odómetro" aria-label="Nuevo kilometraje"><button class="pri">Actualizar</button></form>
+  <div class="msg">${esc(msgs.odo||'')}</div>
+  <div class="row"><button data-act="tanq">⛽ Registrar tanqueo</button>${(()=>{const s=statsT();return s.last?`<span class="sm mut">Último: ${fFH(s.last.fh)} · ${cop(s.last.valor)}</span>`:''})()}</div>
+  <div class="sum"><a class="pill" href="#alertas"><i style="background:var(--bad)"></i>${cnt.bad} vencido${cnt.bad==1?'':'s'}</a><a class="pill" href="#alertas"><i style="background:var(--warn)"></i>${cnt.warn} pronto</a><a class="pill" href="#piezas"><i style="background:var(--ok)"></i>${cnt.ok} al día</a></div>
+ </section>
+ <div class="between"><h2>Alertas</h2>${A.length>3?`<a class="pill" href="#alertas">Ver las ${A.length}</a>`:''}</div>
+ ${A.length?A.slice(0,3).map(alHtml).join(''):'<div class="empty">Todo al día. ¡Buen viaje! 🏍️</div>'}
+ <h2>Lo próximo a cambiar</h2>${prox.map(card).join('')||'<div class="empty">Aún no tienes piezas registradas.</div>'}`;
+}
+function vAlertas(A){
+ return `<h1>Alertas</h1><p class="mut">Cambios vencidos o próximos, documentos y recordatorios.</p>
+ ${A.length?A.map(alHtml).join(''):'<div class="empty">No hay alertas. Todo está al día.</div>'}
+ <h2>Documentos</h2>
+ ${[['soat','SOAT'],['tecno','Técnico-mecánica']].map(([k,n])=>{const e=docEstado(S.moto[k]);
+  return `<div class="al ${e?e.st:''}"><span>${ic('doc')}</span><div><div class="t">${n}</div><div class="s">${e?(e.d<0?'Vencido el ':'Vence el ')+fF(S.moto[k])+` (${e.d<0?'hace '+(-e.d):'en '+e.d} días)`:'Sin fecha registrada'}</div></div><button data-act="moto">${e?'Editar':'Agregar'}</button></div>`}).join('')}`;
+}
+function vPiezas(L){
+ const cats=['Todos',...CATS.filter(c=>L.some(x=>(x.it.cat||'General')===c))];
+ const F=filtro==='Todos'?L:L.filter(x=>(x.it.cat||'General')===filtro);
+ return `<div class="between"><h1>Piezas</h1><button class="pri" data-act="add">+ Agregar pieza</button></div>
+ <p class="mut">Ordenadas por urgencia. Cada pieza se revisa por km, por tiempo o por lo que pase primero.</p>
+ <div class="chips">${cats.map(c=>`<button class="${c===filtro?'on':''}" data-act="f:${esc(c)}">${esc(c)}</button>`).join('')}</div>
+ ${F.length?F.map(card).join(''):'<div class="empty">No hay piezas en esta categoría.</div>'}`;
+}
+function vHist(){
+ const H=S.hist,año=String(new Date().getFullYear());
+ const tot=H.reduce((a,h)=>a+(+h.costo||0),0),totA=H.filter(h=>h.f.startsWith(año)).reduce((a,h)=>a+(+h.costo||0),0);
+ return `<h1>Historial</h1><p class="mut">Todos los cambios y servicios registrados.</p>
+ <div class="stats"><div class="stat"><span class="sm mut">Registros</span><b>${H.length}</b></div><div class="stat"><span class="sm mut">Gastado en ${año}</span><b>${cop(totA)}</b></div><div class="stat"><span class="sm mut">Gastado en total</span><b>${cop(tot)}</b></div></div>
+ <div style="margin-top:16px">${H.length?`<ul class="hist">${H.map(h=>`<li><span class="d">${fF(h.f)}</span><span>${esc(h.n)}${h.det?`<br><span class="sm mut">${esc(h.det)}</span>`:''}</span><span class="k">${nK(h.km)} km${h.costo?`<br>${cop(h.costo)}`:''}</span><button class="ghost red" data-act="delh:${esc(h.id)}" aria-label="Borrar registro">${msgs.delh===h.id?'¿Borrar?':'✕'}</button></li>`).join('')}</ul>`:'<div class="empty">Cuando registres un cambio aparecerá aquí.</div>'}</div>`;
+}
+function vMoto(){
+ const m=S.moto,f=(l,v)=>`<div><span>${l}</span><b>${esc(v||'—')}</b></div>`;
+ const e1=docEstado(m.soat),e2=docEstado(m.tecno);
+ return `<div class="between"><h1>Mi moto</h1><button data-act="moto">Editar datos</button></div>
+ <section class="dash"><div class="between"><div><div class="mut sm">${esc(m.marca)}</div><h2 style="margin:0;font-size:34px">${esc(m.modelo)}</h2></div>${m.placa?`<span class="plate">${esc(m.placa)}</span>`:''}</div>
+ <div class="odo"><b style="font-size:clamp(36px,9vw,56px)">${m.km==null?'—':nK(m.km)}</b><span>km</span></div></section>
+ <h2>Ficha técnica</h2>
+ <div class="ficha">${f('Marca',m.marca)}${f('Modelo',m.modelo)}${f('Año',m.anio)}${f('Placa',m.placa)}${f('Cilindraje',m.cc?m.cc+' cc':'')}${f('Color',m.color)}${f('Aceite',m.aceite)}${f('Refrigeración',m.refrig)}${f('Fecha de compra',m.compra?fF(m.compra):'')}</div>
+ <h2>Documentos</h2>
+ <div class="ficha"><div><span>SOAT</span><b>${fF(m.soat)}</b> ${e1?`<span class="tag ${e1.st}" style="display:inline-block;margin-top:6px">${e1.d<0?'Vencido':e1.st==='warn'?'Vence pronto':'Vigente'}</span>`:''}</div>
+ <div><span>Técnico-mecánica</span><b>${fF(m.tecno)}</b> ${e2?`<span class="tag ${e2.st}" style="display:inline-block;margin-top:6px">${e2.d<0?'Vencida':e2.st==='warn'?'Vence pronto':'Vigente'}</span>`:''}</div></div>`;
+}
+function vCuenta(){
+ return `<h1>Cuenta</h1>
+ <section class="dash"><div><div class="mut sm">Sesión iniciada como</div><h2 style="margin:4px 0 0">${esc(S.cuenta.nombre)}</h2><div class="mut">@${esc(S.cuenta.usuario)}</div></div>
+ <p class="sm mut" style="margin:0">${modo==='nube'?'Tus datos están guardados en tu cuenta de Claude: privados y sincronizados entre tu celular y tu computador.':'Tus datos están guardados en este navegador de este computador. Haz respaldos de vez en cuando (abajo).'}</p>
+ <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">BikeX v1.4</span></div></section>
+ <h2>Notificaciones</h2>
+ <div class="card"><p class="sm mut" style="margin-top:0">${'Notification' in window&&Notification.permission==='granted'?'✅ Activadas. Te avisaré de cambios vencidos o próximos, SOAT y técnico-mecánica (una vez al día por alerta) mientras la app o el navegador estén abiertos.':'Actívalas para recibir avisos de cambios vencidos o próximos, SOAT y técnico-mecánica.'}</p>
+ <div class="acts"><button class="pri" data-noti="activar">Activar notificaciones</button><button data-noti="probar">Probar notificación</button></div><div class="msg">${esc(msgs.noti||'')}</div></div>
+ <h2>Cambiar contraseña</h2>
+ <form novalidate id="fPw" class="card" style="display:grid;gap:10px"><label>Contraseña actual<input id="pA" type="password" required autocomplete="current-password"></label>
+ <div class="g2"><label>Nueva contraseña<input id="pN" type="password" required minlength="4" autocomplete="new-password"></label><label>Repítela<input id="pN2" type="password" required autocomplete="new-password"></label></div>
+ <div class="msg">${esc(msgs.pw||'')}</div><div><button>Cambiar</button></div></form>
+ <h2>Respaldo</h2>
+ <div class="card"><p class="sm mut" style="margin-top:0">Copia este texto y guárdalo como copia de seguridad. Para restaurar, pégalo y pulsa Restaurar (no cambia tu usuario ni contraseña).</p>
+ <textarea id="bk" aria-label="Respaldo">${esc(JSON.stringify({moto:S.moto,items:S.items,hist:S.hist,tanq:S.tanq}))}</textarea>
+ <div class="acts"><button data-act="copiar">Copiar</button><button data-act="restaurar">Restaurar</button><button class="ghost" data-act="cargarPre">Agregar piezas que falten de la lista típica</button></div>
+ <div class="msg">${esc(msgs.bk||'')}</div></div>`;
+}
+
+function render(){
+ if(!cargado)return;
+ if(!Array.isArray(S.tanq))S.tanq=[];
+ if(!S.cuenta||!sesion){$('#app').innerHTML=vAuth();return}
+ if(!S.moto){$('#app').innerHTML=vSetup();return}
+ let tab=location.hash.slice(1);
+ if(![...TABS.map(t=>t[0]),'cuenta'].includes(tab))tab='inicio';
+ const L=S.items.map(it=>({it,...calc(it)})).sort((a,b)=>b.p-a.p);
+ const A=alertas(),nA=A.filter(a=>a.st!=='info').length;
+ const navA=(cls)=>TABS.map(([k,n,i])=>`<a href="#${k}" class="${tab===k?'on':''}" ${tab===k?'aria-current="page"':''}>${ic(i)}<span>${n}</span>${k==='alertas'&&nA?`<span class="badge">${nA}</span>`:''}</a>`).join('');
+ const body={tanqueos:vTanq,inicio:()=>vInicio(L,A),alertas:()=>vAlertas(A),piezas:()=>vPiezas(L),historial:vHist,moto:vMoto,cuenta:vCuenta}[tab]();
+ $('#app').innerHTML=`<header class="top"><div class="topin"><a class="brand" href="#inicio" style="color:inherit;text-decoration:none"><img src="logo-64.png" alt="" width="34" height="34"><span>Bike<span class="x">X</span></span></a>
+ <nav class="tabs" aria-label="Secciones">${navA()}</nav>
+ <a class="av" href="#cuenta" title="Cuenta" aria-label="Cuenta" style="text-decoration:none">${esc(S.cuenta.nombre.trim().charAt(0).toUpperCase()||'U')}</a></div></header>
+ <main class="wrap">${msgs.global?`<div class="al warn"><span>${ic('alert')}</span><div class="s">${esc(msgs.global)}</div><button class="ghost" data-act="cerrarAviso">OK</button></div>`:''}${body}</main>
+ <nav class="bnav" aria-label="Secciones">${navA()}</nav>${modal?modal.html:''}`;
+}
+
+// ---------- modales ----------
+function itemForm(it){
+ const n=!it;it=it||{nombre:'',cat:filtro!=='Todos'?filtro:'General',cadaKm:'',cadaMeses:'',nota:'',ultKm:S.moto.km??'',ultFecha:hoy()};
+ return `<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fIt"><h2 style="margin:0">${n?'Nueva pieza':'Editar pieza'}</h2>
+ <label>Nombre<input id="iNom" required value="${esc(it.nombre)}" placeholder="Ej. Rodamientos rueda trasera"></label>
+ <label>Categoría<select id="iCat">${CATS.map(c=>`<option${(it.cat||'General')===c?' selected':''}>${c}</option>`).join('')}</select></label>
+ <div class="g2"><label>Cada (km)<input id="iKm" type="number" inputmode="numeric" min="0" value="${esc(it.cadaKm||'')}" placeholder="Vacío = no aplica"></label>
+ <label>Cada (meses)<input id="iMe" type="number" inputmode="numeric" min="0" value="${esc(it.cadaMeses||'')}" placeholder="Vacío = no aplica"></label></div>
+ <div class="g2"><label>Último cambio (km)<input id="iUk" type="number" inputmode="numeric" min="0" value="${esc(it.ultKm??'')}" placeholder="Si no lo sabes, déjalo vacío"></label>
+ <label>Fecha último cambio<input id="iUf" type="date" required value="${esc(it.ultFecha)}" max="${hoy()}"></label></div>
+ <label>Nota (opcional)<input id="iNo" value="${esc(it.nota||'')}"></label>
+ <div class="msg" id="iMsg"></div>
+ <div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button>${n?'':`<button type="button" class="ghost red" data-act="delit" style="margin-left:auto">${msgs.delit?'¿Seguro? Toca otra vez':'Eliminar'}</button>`}</div></form></div>`;
+}
+function doneForm(it){
+ return `<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fDone"><h2 style="margin:0">Registrar: ${esc(it.nombre)}</h2>
+ <div class="g2"><label>Kilometraje<input id="dKm" type="number" inputmode="numeric" min="0" required value="${S.moto.km??''}"></label>
+ <label>Fecha<input id="dF" type="date" required value="${hoy()}" max="${hoy()}"></label></div>
+ <label>Costo (opcional, en pesos)<input id="dCo" type="number" inputmode="numeric" min="0" placeholder="Ej. 45000"></label>
+ <label>Detalle (opcional)<input id="dNo" placeholder="Ej. Motul 20W-50, taller El Primo"></label>
+ <div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`;
+}
+const abrir=(html,k,id)=>{modal={html,k,id};render()};
+const cerrar=()=>{modal=null;msgs.delit=0;render()};
+const byId=id=>S.items.find(x=>x.id===id);
+const cargarPresets=km=>{const ex=new Set(S.items.map(i=>i.nombre.toLowerCase()));let n=0;
+ PRESETS.forEach(p=>{if(!ex.has(p[0].toLowerCase())){S.items.push({id:uid(),nombre:p[0],cat:p[1],cadaKm:p[2],cadaMeses:p[3],nota:p[4],ultKm:km,ultFecha:hoy()});n++}});return n};
+
+// ---------- eventos ----------
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;
+ const [k,...r]=b.dataset.act.split(':'),id=r.join(':');
+ if(k==='tab'){location.hash=id;return}
+ if(k==='f'){filtro=id;return render()}
+ if(k==='add')return abrir(itemForm(),'item');
+ if(k==='edit')return abrir(itemForm(byId(id)),'item',id);
+ if(k==='done')return abrir(doneForm(byId(id)),'done',id);
+ if(k==='moto')return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fMoto"><h2 style="margin:0">Datos de la moto</h2>${camposMoto(S.moto)}<div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`,'moto');
+ if(k==='tanq')return abrir(tanqForm(),'tanq');
+ if(k==='etanq')return abrir(tanqForm(S.tanq.find(t=>t.id===id)),'tanq',id);
+ if(k==='deltq'){if(msgs.deltq!==id){msgs.deltq=id;return render()}S.tanq=S.tanq.filter(t=>t.id!==id);msgs.deltq='';return save()}
+ if(k==='cerrar')return cerrar();
+ if(k==='cerrarAviso'){msgs.global='';return render()}
+ if(k==='delit'){if(!msgs.delit){msgs.delit=1;modal.html=itemForm(byId(modal.id));return render()}S.items=S.items.filter(x=>x.id!==modal.id);modal=null;msgs.delit=0;return save()}
+ if(k==='delh'){if(msgs.delh!==id){msgs.delh=id;return render()}S.hist=S.hist.filter(h=>h.id!==id);msgs.delh='';return save()}
+ if(k==='salir'){sesion=false;try{sessionStorage.removeItem('motoSes')}catch(e){}msgs={};try{history.replaceState(null,'',location.pathname+location.search)}catch(er){}return render()}
+ if(k==='copiar'){try{await navigator.clipboard.writeText($('#bk').value);msgs.bk='Copiado.'}catch(er){$('#bk').select();msgs.bk='Selecciona el texto y cópialo manualmente.'}return render()}
+ if(k==='restaurar'){try{const N=JSON.parse($('#bk').value);if(!N.moto||!Array.isArray(N.items))throw 0;S.moto=N.moto;S.items=N.items;S.hist=N.hist||[];S.tanq=N.tanq||[];msgs.bk='Respaldo restaurado.';save()}catch(er){msgs.bk='El texto no es un respaldo válido.';render()}return}
+ if(k==='cargarPre'){const n=cargarPresets(S.moto.km);msgs.bk=n?`Se agregaron ${n} piezas.`:'Ya tienes todas las piezas de la lista.';return save()}
+ if(k==='olvido')return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fOlv"><h2 style="margin:0">Restablecer contraseña</h2>
+  <p class="sm mut" style="margin:0">Como esta app solo la abres tú con tu cuenta de Claude, puedes crear una contraseña nueva. Tus datos de la moto no se borran.</p>
+  <label>Nueva contraseña<input id="oN" type="password" required minlength="4" autocomplete="new-password"></label>
+  <label>Escribe RESTABLECER para confirmar<input id="oC" required autocapitalize="characters"></label>
+  <div class="msg" id="oMsg"></div><div class="acts"><button class="pri">Restablecer</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`,'olv');
+});
+window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render()});
+
+async function enviar(fm0){
+ const f=fm0.id,v=s=>$(s).value;
+ // validación propia: el aviso del navegador no se ve en todas las apps (p. ej. dentro de Claude en el celular)
+ const fm=fm0;fm.querySelectorAll('.inv').forEach(x=>x.classList.remove('inv'));
+ if(!fm.checkValidity()){
+  const bad=fm.querySelector(':invalid'),lab=bad.closest('label');
+  const nom=lab?[...lab.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join(' ').trim():'un campo';
+  let m=fm.querySelector('.msg');
+  if(!m){m=document.createElement('div');m.className='msg';const bt=fm.querySelector('button.pri,button:not([type=button])');fm.insertBefore(m,bt?bt.closest('.acts')||bt:null)}
+  m.textContent=bad.validity.valueMissing?`Completa “${nom}”.`:`Revisa “${nom}”: ${bad.validationMessage}`;
+  m.setAttribute('role','alert');bad.classList.add('inv');bad.focus({preventScroll:true});bad.scrollIntoView({block:'center',behavior:'smooth'});
+  return;
+ }
+ if(f==='fReg'){
+  if(v('#rPw')!==v('#rPw2')){msgs.auth='Las contraseñas no coinciden.';return render()}
+  const salt=uid();S.cuenta={nombre:v('#rNom').trim(),usuario:v('#rUsu').trim().toLowerCase(),salt,hash:await hashPw(v('#rPw'),salt)};
+  sesion=true;try{sessionStorage.setItem('motoSes',S.cuenta.usuario)}catch(er){}msgs={};return save();
+ }
+ if(f==='fLog'){
+  const ok=v('#lUsu').trim().toLowerCase()===S.cuenta.usuario&&await hashPw(v('#lPw'),S.cuenta.salt)===S.cuenta.hash;
+  if(!ok){msgs.auth='Usuario o contraseña incorrectos.';return render()}
+  sesion=true;try{sessionStorage.setItem('motoSes',S.cuenta.usuario)}catch(er){}msgs={};location.hash='inicio';return render();
+ }
+ if(f==='fOlv'){
+  if(v('#oC').trim().toUpperCase()!=='RESTABLECER'){$('#oMsg').textContent='Escribe RESTABLECER para confirmar.';return}
+  const salt=uid();S.cuenta.salt=salt;S.cuenta.hash=await hashPw(v('#oN'),salt);modal=null;msgs.auth='Contraseña cambiada. Ya puedes entrar.';return save();
+ }
+ if(f==='fSetup'){
+  S.moto=leerMoto();S.moto.kmFecha=S.moto.km==null?'':hoy();if($('#sPre').checked)cargarPresets(S.moto.km);location.hash='inicio';return save();
+ }
+ if(f==='fMoto'){
+  const n=leerMoto();if(n.km!=null&&n.km!==S.moto.km)S.moto.kmFecha=hoy();Object.assign(S.moto,n);modal=null;return save();
+ }
+ if(f==='fOdo'){
+  if(!v('#odo')){msgs.odo='Escribe el kilometraje del odómetro.';return render()}
+  const km=+v('#odo');
+  if(S.moto.km!=null&&km<S.moto.km){msgs.odo=`Es menor que ${nK(S.moto.km)} km. Si fue un error, corrígelo en Mi moto → Editar datos.`;return render()}
+  msgs.odo='';S.moto.km=km;S.moto.kmFecha=hoy();return save();
+ }
+ if(f==='fIt'){
+  const km=+v('#iKm')||0,me=+v('#iMe')||0;
+  if(!km&&!me){$('#iMsg').textContent='Indica cada cuántos km o cada cuántos meses.';return}
+  const d={nombre:v('#iNom').trim(),cat:v('#iCat'),cadaKm:km,cadaMeses:me,ultKm:v('#iUk')===''?null:+v('#iUk'),ultFecha:v('#iUf'),nota:v('#iNo').trim()};
+  if(modal.id)Object.assign(byId(modal.id),d);else S.items.push({id:uid(),...d});
+  modal=null;return save();
+ }
+ if(f==='fDone'){
+  const it=byId(modal.id),km=+v('#dKm')||0,fe=v('#dF');
+  it.ultKm=km;it.ultFecha=fe;if(S.moto.km==null||km>S.moto.km){S.moto.km=km;S.moto.kmFecha=hoy()}
+  S.hist.unshift({id:uid(),f:fe,km,n:it.nombre,itemId:it.id,costo:+v('#dCo')||0,det:v('#dNo').trim()});
+  S.hist.sort((a,b)=>b.f.localeCompare(a.f)||b.km-a.km);modal=null;return save();
+ }
+ if(f==='fTanq'){
+  const val=+v('#tVal')||0;if(!val){$('#tMsg').textContent='Escribe cuánto pagaste.';return}
+  const d={fh:v('#tFh'),km:+v('#tKm')||0,valor:val,gal:+v('#tGal')||0,tipo:v('#tTipo'),lleno:$('#tLl').checked,est:v('#tEst').trim(),nota:v('#tNo').trim()};
+  if(modal.id)Object.assign(S.tanq.find(t=>t.id===modal.id),d);else S.tanq.push({id:uid(),...d});
+  if(S.moto.km==null||d.km>S.moto.km){S.moto.km=d.km;S.moto.kmFecha=hoy()}
+  modal=null;return save();
+ }
+ if(f==='fPw'){
+  if(await hashPw(v('#pA'),S.cuenta.salt)!==S.cuenta.hash){msgs.pw='La contraseña actual no es correcta.';return render()}
+  if(v('#pN')!==v('#pN2')){msgs.pw='Las contraseñas nuevas no coinciden.';return render()}
+  const salt=uid();S.cuenta.salt=salt;S.cuenta.hash=await hashPw(v('#pN'),salt);msgs.pw='Contraseña cambiada.';return save();
+ }
+}
+// Los botones envían el formulario por código: dentro de Claude la página corre en un marco
+// protegido que puede bloquear el envío nativo de formularios (el evento submit nunca llega).
+let enviando=false;
+async function enviarSeguro(fm){if(enviando)return;enviando=true;try{await enviar(fm)}finally{enviando=false}}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('form button:not([type=button])');if(!b)return;
+ e.preventDefault();enviarSeguro(b.form);
+});
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Enter'||e.isComposing)return;
+ const el=e.target;if(!el.form||el.tagName==='TEXTAREA'||el.type==='checkbox'||el.tagName==='BUTTON')return;
+ e.preventDefault();enviarSeguro(el.form);
+});
+document.addEventListener('submit',e=>{e.preventDefault();enviarSeguro(e.target)});
+
+// ---------- notificaciones (versión local) ----------
+const NOTI_OK=()=>'Notification' in window&&window.isSecureContext;
+async function mostrar(t,body,tag){
+ const o={body,tag,icon:'icon-192.png',badge:'icon-192.png'};
+ try{if('serviceWorker' in navigator){const r=await navigator.serviceWorker.ready;return r.showNotification(t,o)}}catch(e){}
+ try{new Notification(t,o)}catch(e){}
+}
+async function revisarAlertas(forzar){
+ if(!NOTI_OK()||Notification.permission!=='granted'||!S.moto)return;
+ const A=alertas(),env=lsGet('motoNotif')||{},d=hoy();let n=0;
+ for(const a of A){const key=a.t+'|'+a.st;if(!forzar&&env[key]===d)continue;env[key]=d;n++;
+  await mostrar((a.st==='bad'?'⚠️ ':a.st==='warn'?'🔔 ':'ℹ️ ')+a.t,a.s,key)}
+ lsSet('motoNotif',env);return n;
+}
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-noti]');if(!b)return;
+ if(!NOTI_OK()){msgs.noti='Este navegador no permite notificaciones aquí. Abre la app en http://localhost:8000.';return render()}
+ if(b.dataset.noti==='activar'){const p=await Notification.requestPermission();msgs.noti=p==='granted'?'Notificaciones activadas.':'Permiso denegado. Actívalo en la configuración del navegador (candado junto a la dirección).';render();if(p==='granted')revisarAlertas(true)}
+ if(b.dataset.noti==='probar'){if(Notification.permission!=='granted'){msgs.noti='Primero activa las notificaciones.';return render()}const n=await revisarAlertas(true);if(!n)mostrar('BikeX','Todo al día. Así se verán tus alertas. 🏍️','prueba');msgs.noti='Notificación enviada.';render()}
+});
+setInterval(()=>revisarAlertas(false),30*60*1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarAlertas(false)});
+
+if(/[?&]test\b/.test(location.search))window.__moto={calc,alertas,statsT,docEstado,hashPw,cargarPresets,get S(){return S},set S(v){S=v},render};
+iniciar().then(()=>revisarAlertas(false));
+}
+</script>
+</body>
+</html>
