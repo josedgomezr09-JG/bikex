@@ -1,7 +1,7 @@
 {
-  "name": "BikeX — Mantenimiento de tu moto",
-  "short_name": "BikeX",
-  "description": "Recordatorios de cambio de aceite, piezas, tanqueos y documentos de la moto",
+  "name": "VehiX — Tu vehículo siempre en control",
+  "short_name": "VehiX",
+  "description": "Mantenimiento, gastos, repuestos y recordatorios para tu moto o carro",
   "start_url": "./index.html#inicio",
   "scope": "./",
   "display": "standalone",

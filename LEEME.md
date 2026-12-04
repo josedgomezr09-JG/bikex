@@ -1,4 +1,4 @@
-# BikeX — versión instalable
+# VehiX — versión instalable
 
 App para llevar el mantenimiento de la moto: cambios de aceite, piezas (rodamientos, frenos, llantas, kit de arrastre…), tanqueos, SOAT y técnico-mecánica, con notificaciones.
 
@@ -18,7 +18,7 @@ Tus datos se guardan en el navegador del dispositivo donde abras la app. Usa **C
 
 ## Opción A: probar en el computador (localhost)
 
-1. Descomprime la carpeta `BikeX`.
+1. Descomprime la carpeta `VehiX`.
 2. Necesitas **Python** instalado (en Windows, marca "Add Python to PATH" al instalarlo).
 3. Doble clic en **`INICIAR.bat`**. Se abre `http://localhost:8000`.
    - Si usas VS Code, también sirve la extensión **Live Server** (clic derecho en `index.html` → *Open with Live Server*).
@@ -35,10 +35,10 @@ Tus datos se guardan en el navegador del dispositivo donde abras la app. Usa **C
 Las notificaciones solo funcionan en una dirección segura (**https**). Al celular no le sirve `localhost`, así que lo más fácil es publicar la carpeta gratis en **GitHub Pages**:
 
 1. Crea una cuenta en github.com (gratis).
-2. **New repository** → nombre `bikex` → *Public* → **Create**.
+2. **New repository** → nombre `vehix` → *Public* → **Create**.
 3. **Add file → Upload files** → arrastra todos los archivos de la carpeta → **Commit changes**.
 4. **Settings → Pages** → en *Branch* elige `main` y `/ (root)` → **Save**.
-5. En 1–2 minutos queda en `https://TU-USUARIO.github.io/bikex/`.
+5. En 1–2 minutos queda en `https://TU-USUARIO.github.io/vehix/`.
 6. Abre ese enlace en **Chrome del celular** → menú ⋮ → **Agregar a la pantalla principal / Instalar app**.
 7. Abre la app desde el ícono → **Cuenta → Activar notificaciones**.
 
@@ -58,6 +58,6 @@ Las notificaciones solo funcionan en una dirección segura (**https**). Al celul
 ```
 pip install playwright
 python -m playwright install chromium
-python -m http.server 8765          (en la carpeta BikeX)
+python -m http.server 8765          (en la carpeta VehiX)
 python pruebas/test_app.py http://localhost:8765/
 ```

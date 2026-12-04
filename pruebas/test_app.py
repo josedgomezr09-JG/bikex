@@ -13,6 +13,7 @@ Estructura (skeleton) por módulos:
   SEG   Seguridad (inyección de HTML/XSS)
   LUJ   Lujos y accesorios: compras, precios, fechas y totales
   DAT   Conservación de datos al actualizar la app
+  VEH   Varios vehículos (moto y carro), migración de datos y respaldo
   UI    Diseño responsive, navegación, tamaños táctiles, errores de consola
   A11Y  Accesibilidad automática (axe-core, WCAG 2.1 AA)
   PWA   App instalable: manifest, íconos, service worker, modo sin conexión, notificaciones
@@ -569,8 +570,9 @@ def _(b):
     s = S(pg)
     check(len(s["items"]) == 1 and len(s["hist"]) == 1 and len(s["tanq"]) == 1 and len(s["lujos"]) == 1 and s["moto"]["km"] == 15000, "se perdió algo tras guardar")
     ir(pg, "cuenta"); bk = json.loads(pg.input_value("#bk"))
-    check(len(bk["lujos"]) == 1, "el respaldo no incluye lujos")
-    bk.pop("lujos"); pg.fill("#bk", json.dumps(bk)); pg.click("[data-act=restaurar]")
+    check(len(bk["vehs"][0]["lujos"]) == 1, "el respaldo no incluye lujos")
+    v = bk["vehs"][0]; viejo = {"moto": v["ficha"], "items": v["items"], "hist": v["hist"], "tanq": v["tanq"]}
+    pg.fill("#bk", json.dumps(viejo)); pg.click("[data-act=restaurar]")
     check(len(S(pg)["lujos"]) == 1, "restaurar un respaldo viejo borró los lujos")
     sin_errores(pg); ctx.close()
 
@@ -585,6 +587,90 @@ def _(b):
     pg.click("[data-act='elujo:l1']"); check(pg.input_value("#xNom") == "Maletero Givi", "no carga el nombre al editar")
     pg.fill("#xPre", "175000"); pg.click("#fLujo button.pri")
     x = S(pg)["lujos"][0]; check(x["nombre"] == "Maletero Givi" and x["n"] == "Maletero Givi" and x["precio"] == 175000, x)
+    sin_errores(pg); ctx.close()
+
+
+# =====================================================================
+# VEH
+# =====================================================================
+def agregar_veh(pg, tipo, marca, modelo, km):
+    pg.click("header [data-act=vehs]"); pg.click(".ov [data-act=addveh]")
+    pg.select_option("#mTipo", tipo); pg.fill("#mMar", marca); pg.fill("#mMod", modelo); pg.fill("#mKm", str(km))
+    pg.click("#fVeh button.pri"); pg.wait_for_selector(".ov", state="detached")
+
+
+@caso("VEH", "VH-01", "Datos de la versión de una sola moto pasan intactos a la versión de varios vehículos")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    vieja = {"v": 2, "ts": 5, "cuenta": {"nombre": "Jose", "usuario": "jose", "salt": "s", "hash": "h"},
+             "moto": {"marca": "Bajaj", "modelo": "Boxer", "km": 15000, "kmFecha": fecha(-1)},
+             "items": [{"id": "i1", "nombre": "Aceite de motor", "cat": "Motor", "cadaKm": 2000, "cadaMeses": 3, "ultKm": 14000, "ultFecha": fecha(-20)}],
+             "hist": [{"id": "h1", "f": fecha(-20), "km": 14000, "n": "Aceite de motor", "costo": 42000}],
+             "tanq": [{"id": "t1", "fh": fecha(-2) + "T08:00", "km": 14900, "valor": 20000, "gal": 1.3, "lleno": True}],
+             "lujos": [{"id": "l1", "nombre": "Defensas", "precio": 120000, "f": fecha(-3), "cat": "Protección"}]}
+    pg.evaluate("v=>{localStorage.setItem('motoApp2',JSON.stringify(v));localStorage.setItem('motoSes','jose')}", vieja)
+    pg.reload(); pg.wait_for_selector("#fOdo")
+    s = S(pg)
+    check(len(s["vehs"]) == 1 and s["vehs"][0]["ficha"]["tipo"] == "moto" and s["moto"]["modelo"] == "Boxer", "no migró")
+    check(len(s["items"]) == 1 and len(s["hist"]) == 1 and len(s["tanq"]) == 1 and len(s["lujos"]) == 1, "perdió datos")
+    pg.fill("#odo", "15100"); pg.click("#fOdo button")
+    guard = pg.evaluate("JSON.parse(localStorage.getItem('motoApp2'))")
+    check("vehs" in guard and "items" not in guard and len(guard["vehs"][0]["lujos"]) == 1 and guard["vehs"][0]["ficha"]["km"] == 15100, list(guard))
+    pg.reload(); pg.wait_for_selector("#fOdo"); s = S(pg)
+    check(s["moto"]["km"] == 15100 and len(s["hist"]) == 1 and len(s["lujos"]) == 1, "se perdió algo al recargar")
+    sin_errores(pg); ctx.close()
+
+
+@caso("VEH", "VH-02", "Agregar un carro: lista de mantenimiento de carro y datos separados de la moto")
+def _(b):
+    ctx, pg = listo(b, km=10000); tanquear(pg, 10000, 20000, 1.3)
+    agregar_veh(pg, "carro", "Chevrolet", "Onix", 45000)
+    s = S(pg)
+    check(len(s["vehs"]) == 2 and s["moto"]["tipo"] == "carro" and s["moto"]["modelo"] == "Onix", "no cambió al carro")
+    nombres = [i["nombre"] for i in s["items"]]
+    check(len(nombres) == 25 and "Correa de repartición" in nombres and "Lubricar y tensar cadena" not in nombres, len(nombres))
+    check(s["tanq"] == [] and "Onix" in pg.inner_text("header"), "mezcló datos")
+    tanquear(pg, 45000, 90000, 10)
+    pg.click("header [data-act=vehs]"); pg.click(".ov .vit:has-text('Boxer')")
+    s = S(pg)
+    check(s["moto"]["modelo"] == "Boxer CT100" and len(s["tanq"]) == 1 and s["tanq"][0]["valor"] == 20000 and len(s["items"]) == 24, "no volvió a la moto")
+    sin_errores(pg); ctx.close()
+
+
+@caso("VEH", "VH-03", "Alertas: avisa de alertas en otro vehículo y el botón Ver cambia a ese vehículo")
+def _(b):
+    ctx, pg = listo(b, km=10000)
+    agregar_veh(pg, "carro", "Renault", "Logan", 30000)
+    pg.fill("#odo", "36000"); pg.click("#fOdo button")
+    pg.click("header [data-act=vehs]"); pg.click(".ov .vit:has-text('Boxer')")
+    ir(pg, "alertas")
+    check("Tus otros vehículos también tienen alertas" in pg.inner_text("main") and "Logan" in pg.inner_text("main"), pg.inner_text("main")[:300])
+    pg.click("main .card [data-act^='usar:']"); pg.wait_for_function("location.hash==='#alertas'")
+    check(S(pg)["moto"]["modelo"] == "Logan" and "Aceite de motor" in pg.inner_text("main"), "no cambió al carro")
+    sin_errores(pg); ctx.close()
+
+
+@caso("VEH", "VH-04", "Eliminar vehículo pide confirmación y no se puede borrar el único vehículo")
+def _(b):
+    ctx, pg = listo(b, presets=False); ir(pg, "moto")
+    check(pg.locator("[data-act=delveh]").count() == 0, "permite borrar el único")
+    agregar_veh(pg, "carro", "Mazda", "2", 20000); ir(pg, "moto")
+    pg.click("[data-act=delveh]"); check(len(S(pg)["vehs"]) == 2, "borró sin confirmar")
+    pg.click("[data-act=delveh]"); s = S(pg)
+    check(len(s["vehs"]) == 1 and s["moto"]["modelo"] == "Boxer CT100", "no borró o quedó mal")
+    sin_errores(pg); ctx.close()
+
+
+@caso("VEH", "VH-05", "Primer registro como carro y respaldo/restauración con varios vehículos")
+def _(b):
+    ctx, pg = nueva(b); registrar(pg)
+    pg.select_option("#mTipo", "carro"); pg.fill("#mMar", "Kia"); pg.fill("#mMod", "Picanto"); pg.click("#fSetup button.pri"); pg.wait_for_selector("#fOdo")
+    check(S(pg)["moto"]["tipo"] == "carro" and len(S(pg)["items"]) == 25, "no registró carro")
+    agregar_veh(pg, "moto", "Yamaha", "NMAX", 5000)
+    ir(pg, "cuenta"); bk = pg.input_value("#bk")
+    pg.evaluate("()=>{const m=window.__moto;m.S.vehs=m.S.vehs.slice(0,1);m.S.act=m.S.vehs[0].id;}")
+    pg.fill("#bk", bk); pg.click("[data-act=restaurar]")
+    s = S(pg); check(len(s["vehs"]) == 2 and {v["ficha"]["modelo"] for v in s["vehs"]} == {"Picanto", "NMAX"}, "no restauró ambos")
     sin_errores(pg); ctx.close()
 
 
@@ -618,11 +704,12 @@ def _(b):
 # =====================================================================
 # RESP
 # =====================================================================
-@caso("RESP", "R-01", "Respaldo incluye moto, piezas, historial, tanqueos y lujos; restaurar inválido se rechaza")
+@caso("RESP", "R-01", "Respaldo incluye todos los vehículos con piezas, historial, tanqueos y lujos; restaurar inválido se rechaza")
 def _(b):
     ctx, pg = listo(b); tanquear(pg, 10000, 20000, 2); ir(pg, "cuenta")
     bk = json.loads(pg.input_value("#bk"))
-    check(set(bk) == {"moto", "items", "hist", "tanq", "lujos"} and len(bk["tanq"]) == 1 and "cuenta" not in bk, list(bk))
+    v = bk["vehs"][0]
+    check(set(bk) == {"app", "v", "vehs", "act"} and "cuenta" not in bk and set(v) >= {"ficha", "items", "hist", "tanq", "lujos"} and len(v["tanq"]) == 1, list(bk))
     pg.fill("#bk", "{no es json"); pg.click("[data-act=restaurar]")
     check("no es un respaldo" in pg.inner_text("main"), "aceptó inválido"); ctx.close()
 
@@ -630,7 +717,7 @@ def _(b):
 @caso("RESP", "R-02", "Restaurar un respaldo válido reemplaza los datos y mantiene la cuenta")
 def _(b):
     ctx, pg = listo(b); ir(pg, "cuenta")
-    bk = json.loads(pg.input_value("#bk")); bk["moto"]["modelo"] = "NKD 125"; bk["items"] = bk["items"][:3]
+    bk = json.loads(pg.input_value("#bk")); bk["vehs"][0]["ficha"]["modelo"] = "NKD 125"; bk["vehs"][0]["items"] = bk["vehs"][0]["items"][:3]
     pg.fill("#bk", json.dumps(bk)); pg.click("[data-act=restaurar]")
     s = S(pg); check(s["moto"]["modelo"] == "NKD 125" and len(s["items"]) == 3 and s["cuenta"]["usuario"] == "jose", "no restauró")
     ctx.close()

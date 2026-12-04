@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BikeX</title>
+<title>VehiX</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#05070b">
 <link rel="icon" href="icon-192.png">
@@ -88,6 +88,9 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .msg{font-size:14px;color:var(--warn);min-height:1em}.bio{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;font-size:17px;background:transparent;border:1.5px solid var(--acc2);color:var(--ink)}.bio .i,.pri .i{width:24px;height:24px}button.pri{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .sep{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13px}.sep::before,.sep::after{content:'';flex:1;height:1px;background:var(--line)}
+.vsel{display:flex;align-items:center;gap:8px;max-width:46vw;min-height:44px;border-radius:99px;padding:0 14px;background:var(--pan2);font-size:14px}.vsel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vlist{display:grid;gap:10px}.vit{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:12px 14px;text-align:left;width:100%;min-height:64px}.vit.on{border-color:var(--acc2)}.vit .i{width:28px;height:28px;color:var(--acc2)}
+@media(max-width:600px){.brand>span{display:none}}
 .inv{border-color:var(--bad)!important;box-shadow:0 0 0 2px rgba(255,77,77,.35)}.dash .msg:empty{display:none}
 .empty{border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mut)}
 .auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(90% 60% at 50% 0%,#0b2a5c 0%,transparent 70%)}
@@ -114,13 +117,14 @@ textarea{min-height:110px;font:13px "JetBrains Mono",monospace}
  <symbol id="ic-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5L22 14l-8 8-2.3-2.3a4 4 0 0 0-5-5L4 12l2.3-2.3a4 4 0 0 0 5 5"/><path d="M14.7 6.3L12 3.6 9.3 6.3"/></symbol>
  <symbol id="ic-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
  <symbol id="ic-moto" viewBox="0 0 24 24"><circle cx="5" cy="16" r="3.5"/><circle cx="19" cy="16" r="3.5"/><path d="M5 16l4-6h5l3 6M9 10l-1-3H6M14 10l2-3h3"/></symbol>
+ <symbol id="ic-car" viewBox="0 0 24 24"><path d="M3 16v-3l2.2-5.2A2 2 0 0 1 7 6.6h10a2 2 0 0 1 1.8 1.2L21 13v3"/><path d="M3 13h18M5 16v2.5M19 16v2.5"/><circle cx="7.5" cy="16" r="1.4"/><circle cx="16.5" cy="16" r="1.4"/></symbol>
  <symbol id="ic-star" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></symbol>
  <symbol id="ic-fuel" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M4 10h11"/><path d="M15 8l3 3v7a1.5 1.5 0 0 0 3 0V9l-3-3"/></symbol>
  <symbol id="ic-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
  <symbol id="ic-doc" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/></symbol>
  <symbol id="ic-gauge" viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></symbol>
 </svg>
-<div id="app"><main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="BikeX" width="128" height="128"><h1>BikeX</h1><p class="note" id="boot">Cargando tus datos…</p></div></main></div>
+<div id="app"><main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128"><h1>VehiX</h1><p class="note" id="boot">Cargando tus datos…</p></div></main></div>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -166,9 +170,52 @@ const PRESETS=[
  ['Luces, pito y direccionales','Eléctrico',0,1,''],
  ['Mantenimiento general','General',5000,6,'Revisión completa en taller.']
 ];
-const TABS=[['inicio','Inicio','home'],['alertas','Alertas','bell'],['tanqueos','Tanqueos','fuel'],['piezas','Piezas','wrench'],['lujos','Lujos','star'],['historial','Historial','list'],['moto','Mi moto','moto']];
+const PRESETS_CARRO=[
+ ['Aceite de motor','Motor',5000,6,'Mineral o semisintético ~5.000 km; sintético 7.500–10.000 km. Sigue el manual.'],
+ ['Filtro de aceite','Motor',5000,6,'Se cambia con cada cambio de aceite.'],
+ ['Filtro de aire','Motor',10000,12,''],
+ ['Filtro de combustible','Motor',40000,0,''],
+ ['Bujías','Motor',40000,0,'Las de iridio o platino duran más (hasta 100.000 km).'],
+ ['Correa de repartición','Motor',60000,48,'Si tu motor usa cadena en vez de correa, elimina esta pieza.'],
+ ['Correa de accesorios','Motor',60000,0,''],
+ ['Refrigerante','Motor',40000,24,''],
+ ['Aceite de caja','Transmisión',60000,0,'Las cajas automáticas pueden tener otro intervalo: revisa el manual.'],
+ ['Kit de embrague (revisión)','Transmisión',80000,0,'Solo carros mecánicos.'],
+ ['Pastillas de freno delanteras (revisión)','Frenos',10000,0,'Cambiar si quedan menos de ~3 mm de material.'],
+ ['Frenos traseros (pastillas o bandas, revisión)','Frenos',20000,0,''],
+ ['Líquido de frenos','Frenos',0,24,'Por tiempo, aunque ruedes poco.'],
+ ['Rotación de llantas','Ruedas y suspensión',10000,0,''],
+ ['Alineación y balanceo','Ruedas y suspensión',10000,6,''],
+ ['Presión de llantas','Ruedas y suspensión',0,1,'Revisa en frío, incluida la de repuesto.'],
+ ['Llantas (cambio)','Ruedas y suspensión',50000,0,'Antes si llegan al testigo de desgaste.'],
+ ['Amortiguadores (revisión)','Ruedas y suspensión',50000,0,''],
+ ['Rodamientos de ruedas (revisión)','Ruedas y suspensión',60000,0,'Revisa ruido o juego en cada mantenimiento.'],
+ ['Batería (revisión)','Eléctrico',0,6,''],
+ ['Luces y pito','Eléctrico',0,1,''],
+ ['Filtro de aire de cabina','General',15000,12,''],
+ ['Mantenimiento del aire acondicionado','General',0,12,''],
+ ['Plumillas limpiaparabrisas','General',0,12,''],
+ ['Mantenimiento general','General',10000,12,'Revisión completa en taller.']
+];
+const TIPO={moto:{n:'Moto',mi:'Mi moto',ic:'moto',em:'🏍️'},carro:{n:'Carro',mi:'Mi carro',ic:'car',em:'🚗'}};
+const tipoDe=f=>TIPO[f&&f.tipo]||TIPO.moto;
+const TABS=[['inicio','Inicio','home'],['alertas','Alertas','bell'],['tanqueos','Tanqueos','fuel'],['piezas','Piezas','wrench'],['lujos','Lujos','star'],['historial','Historial','list'],['moto','Vehículos','car']];
 
-const vacio=()=>({v:2,ts:0,cuenta:null,moto:null,items:[],hist:[],tanq:[],lujos:[]});
+const vacio=()=>({v:3,ts:0,cuenta:null,moto:null,items:[],hist:[],tanq:[],lujos:[]});
+// Varios vehículos: S.vehs guarda todos; S.moto/items/hist/tanq/lujos apuntan al vehículo activo (S.act).
+const vAct=()=>(S.vehs||[]).find(v=>v.id===S.act)||null;
+function enlazar(){const v=vAct();if(!v){S.moto=null;S.items=[];S.hist=[];S.tanq=[];S.lujos=[];return}S.moto=v.ficha;S.items=v.items;S.hist=v.hist;S.tanq=v.tanq;S.lujos=v.lujos}
+function sync(){const v=vAct();if(!v)return;v.ficha=S.moto;v.items=S.items;v.hist=S.hist;v.tanq=S.tanq;v.lujos=S.lujos;if(v.ficha&&!v.ficha.tipo)v.ficha.tipo='moto'}
+function normalizar(){
+ if(!Array.isArray(S.vehs))S.vehs=[];
+ if(!S.vehs.length&&S.moto)S.vehs.push({id:'v1',ficha:{tipo:'moto',...S.moto},items:S.items||[],hist:S.hist||[],tanq:S.tanq||[],lujos:S.lujos||[]}); // datos de versiones anteriores (una sola moto)
+ S.vehs.forEach(v=>{v.ficha=v.ficha||{};if(!v.ficha.tipo)v.ficha.tipo='moto';['items','hist','tanq','lujos'].forEach(k=>{if(!Array.isArray(v[k]))v[k]=[]})});
+ if(!vAct())S.act=S.vehs[0]?S.vehs[0].id:null;
+ enlazar();
+}
+const datos=()=>{sync();return {v:3,ts:S.ts,cuenta:S.cuenta,vehs:S.vehs,act:S.act}};
+function nuevoVeh(f,presets){f.kmFecha=f.km==null?'':hoy();const v={id:uid(),ficha:f,items:[],hist:[],tanq:[],lujos:[]};S.vehs.push(v);S.act=v.id;enlazar();if(presets)cargarPresets(f.km,f.tipo);return v}
+function alertasDe(v){sync();const a0=S.act;S.act=v.id;enlazar();const A=alertas();S.act=a0;enlazar();return A}
 let S=vacio(),ref=null,modo='local',sesion=false,modal=null,filtro='Todos',msgs={},cargado=false;
 let writing=false,dirty=false,wT=null,remoto=null;
 
@@ -176,25 +223,25 @@ let writing=false,dirty=false,wT=null,remoto=null;
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 function migrarV1(){
- const o=lsGet('motoMant');if(!o||!o.moto||S.moto)return;
+ const o=lsGet('motoMant');if(!o||!o.moto||S.moto||(S.vehs&&S.vehs.length))return;
  S.moto={marca:'',modelo:o.moto.nombre||'Mi moto',anio:'',placa:'',cc:'',color:'',aceite:'',refrig:'Aire',compra:'',soat:'',tecno:'',km:o.moto.km||0,kmFecha:hoy()};
  S.items=(o.items||[]).map(i=>({...i,cat:'General'}));
  S.hist=(o.hist||[]).map(h=>({id:uid(),f:h.f,km:h.km,n:h.n,costo:0}));
 }
 async function flush(){
- lsSet('motoApp2',S);
+ lsSet('motoApp2',datos());
  if(!ref)return;
  if(writing){dirty=true;return}
  writing=true;
- try{await ref.set(JSON.parse(JSON.stringify(S)))}
+ try{await ref.set(JSON.parse(JSON.stringify(datos())))}
  catch(e){
-  if(e&&e.code==='unavailable'){await new Promise(r=>setTimeout(r,800+Math.random()*800));try{await ref.set(JSON.parse(JSON.stringify(S)))}catch(e2){aviso('No se pudo guardar en la nube. Quedó guardado en este dispositivo.')}}
+  if(e&&e.code==='unavailable'){await new Promise(r=>setTimeout(r,800+Math.random()*800));try{await ref.set(JSON.parse(JSON.stringify(datos())))}catch(e2){aviso('No se pudo guardar en la nube. Quedó guardado en este dispositivo.')}}
   else aviso('No se pudo guardar en la nube. Quedó guardado en este dispositivo.');
  }
  writing=false;
  if(dirty){dirty=false;flush()}
 }
-function save(){if(S.moto&&S.moto.km!=null)S.items.forEach(i=>{if(i.ultKm==null)i.ultKm=S.moto.km});S.ts=Date.now();lsSet('motoApp2',S);clearTimeout(wT);wT=setTimeout(flush,500);render()}
+function save(){if(S.moto&&S.moto.km!=null)S.items.forEach(i=>{if(i.ultKm==null)i.ultKm=S.moto.km});S.ts=Date.now();lsSet('motoApp2',datos());clearTimeout(wT);wT=setTimeout(flush,500);render()}
 function aviso(t){msgs.global=t;render()}
 
 async function hashPw(pw,salt){
@@ -216,10 +263,11 @@ async function iniciar(){
    const snap=await Promise.race([ref.get(),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),10000))]);
    if(snap.exists)S={...vacio(),...snap.data()};
    if(loc&&loc.ts>S.ts)S=loc;
-   remoto=ref.onSnapshot(sn=>{if(!sn.exists||sn.metadata.hasPendingWrites)return;const d=sn.data();if(d&&d.ts>S.ts){S={...vacio(),...JSON.parse(JSON.stringify(d))};if(!modal)render()}},()=>{});
+   remoto=ref.onSnapshot(sn=>{if(!sn.exists||sn.metadata.hasPendingWrites)return;const d=sn.data();if(d&&d.ts>S.ts){S={...vacio(),...JSON.parse(JSON.stringify(d))};normalizar();if(!modal)render()}},()=>{});
   }catch(e){ref=null;modo='local';if(loc)S=loc;msgs.global='No se pudo conectar con la nube; usando los datos de este dispositivo.'}
  }else{modo='local';if(loc)S=loc}
  migrarV1();
+ normalizar();
  try{sesion=localStorage.getItem('motoSes')===(S.cuenta&&S.cuenta.usuario)}catch(e){}
  await bioCheck();
  cargado=true;render();
@@ -245,7 +293,7 @@ function alertas(){
  [['soat','SOAT'],['tecno','Revisión técnico-mecánica']].forEach(([k,n])=>{const e=docEstado(S.moto[k]);
   if(e&&e.st!=='ok')A.push({st:e.st,p:e.st==='bad'?20:5,icon:'doc',t:n,s:e.d<0?`Vencido hace ${-e.d} días (${fF(S.moto[k])})`:`Vence en ${e.d} días (${fF(S.moto[k])})`,act:'moto',btn:'Actualizar'})});
  const dk=S.moto.kmFecha?-diasHasta(S.moto.kmFecha):99;
- if(S.moto.km==null)A.push({st:'info',p:0,icon:'gauge',t:'Registra el kilometraje',s:'Las alertas por km empiezan cuando escribas el kilometraje de tu moto.',act:'tab:inicio',btn:'Ir'});
+ if(S.moto.km==null)A.push({st:'info',p:0,icon:'gauge',t:'Registra el kilometraje',s:'Las alertas por km empiezan cuando escribas el kilometraje de tu vehículo.',act:'tab:inicio',btn:'Ir'});
  else if(dk>=14)A.push({st:'info',p:0,icon:'gauge',t:'Actualiza el kilometraje',s:`Última actualización hace ${dk} días. Las alertas por km dependen de este dato.`,act:'tab:inicio',btn:'Ir'});
  return A.sort((a,b)=>b.p-a.p);
 }
@@ -310,7 +358,7 @@ async function bioCheck(){
  try{bioOK=window.self===window.top&&!!window.PublicKeyCredential&&window.isSecureContext&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()}catch(e){bioOK=false}
 }
 async function bioActivar(){
- const cred=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:'BikeX',id:location.hostname},
+ const cred=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:'VehiX',id:location.hostname},
   user:{id:rnd(16),name:S.cuenta.usuario,displayName:S.cuenta.nombre||S.cuenta.usuario},
   pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
   authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000,attestation:'none'}});
@@ -334,7 +382,7 @@ function vLujos(){
  const may=L.reduce((m,x)=>!m||x.precio>m.precio?x:m,null);
  const años=[...new Set(L.map(x=>x.f.slice(0,4)))];
  return `<div class="between"><h1>Lujos</h1><button class="pri" data-act="lujo">+ Agregar lujo</button></div>
- <p class="mut">Todo lo que le compras a tu moto para que se vea y se sienta mejor, con su precio y fecha.</p>
+ <p class="mut">Todo lo que le compras a tu vehículo para que se vea y se sienta mejor, con su precio y fecha.</p>
  <div class="stats">
   <div class="stat"><span class="sm mut">Gastado en total</span><b>${cop(tot)}</b></div>
   <div class="stat"><span class="sm mut">Gastado en ${año}</span><b>${cop(tA)}</b></div>
@@ -361,7 +409,7 @@ function lujoForm(x){
 // ---------- vistas de acceso ----------
 function vAuth(){
  const reg=!S.cuenta;
- return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="BikeX" width="128" height="128">
+ return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">
  <h1>${reg?'Crea tu cuenta':'Iniciar sesión'}</h1>
  ${reg?`<form novalidate id="fReg" autocomplete="on">
    <label>Tu nombre<input id="rNom" required autocomplete="name"></label>
@@ -377,18 +425,19 @@ function vAuth(){
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Entrar</button>
    <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
- <p class="note">BikeX v1.6 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ <p class="note">VehiX v2.0 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
  </div></main>${modal?modal.html:''}`;
 }
 function camposMoto(m){
  m=m||{};const v=k=>esc(m[k]??'');
- return `<div class="g2"><label>Marca<input id="mMar" required value="${v('marca')}" placeholder="Ej. Bajaj"></label>
- <label>Modelo<input id="mMod" required value="${v('modelo')}" placeholder="Ej. Pulsar NS 200"></label></div>
+ return `<label>Tipo de vehículo<select id="mTipo">${Object.entries(TIPO).map(([k,t])=>`<option value="${k}"${(m.tipo||'moto')===k?' selected':''}>${t.n}</option>`).join('')}</select></label>
+ <div class="g2"><label>Marca<input id="mMar" required value="${v('marca')}" placeholder="Ej. Bajaj, Chevrolet"></label>
+ <label>Modelo<input id="mMod" required value="${v('modelo')}" placeholder="Ej. Pulsar NS 200, Onix"></label></div>
  <div class="g2"><label>Año<input id="mAnio" type="number" inputmode="numeric" min="1950" max="2100" value="${v('anio')}"></label>
- <label>Placa<input id="mPla" value="${v('placa')}" placeholder="ABC12D" style="text-transform:uppercase"></label></div>
+ <label>Placa<input id="mPla" value="${v('placa')}" placeholder="ABC12D o ABC123" style="text-transform:uppercase"></label></div>
  <div class="g2"><label>Cilindraje (cc)<input id="mCc" type="number" inputmode="numeric" min="0" value="${v('cc')}"></label>
  <label>Color<input id="mCol" value="${v('color')}"></label></div>
- <div class="g2"><label>Aceite que usa<input id="mAce" value="${v('aceite')}" placeholder="Ej. 20W-50 mineral, 1,2 L"></label>
+ <div class="g2"><label>Aceite que usa<input id="mAce" value="${v('aceite')}" placeholder="Ej. 20W-50 o 5W-30"></label>
  <label>Refrigeración<select id="mRef">${['Aire','Aceite','Líquido'].map(o=>`<option${m.refrig===o?' selected':''}>${o}</option>`).join('')}</select></label></div>
  <label>Kilometraje actual (opcional)<input id="mKm" type="number" inputmode="numeric" min="0" value="${v('km')}" placeholder="Puedes agregarlo después"></label>
  <div class="g2"><label>SOAT vence<input id="mSoat" type="date" value="${v('soat')}"></label>
@@ -396,14 +445,15 @@ function camposMoto(m){
  <label>Fecha de compra (opcional)<input id="mCom" type="date" value="${v('compra')}" max="${hoy()}"></label>`;
 }
 function leerMoto(){
- return {marca:$('#mMar').value.trim(),modelo:$('#mMod').value.trim(),anio:$('#mAnio').value,placa:$('#mPla').value.trim().toUpperCase(),cc:$('#mCc').value,color:$('#mCol').value.trim(),aceite:$('#mAce').value.trim(),refrig:$('#mRef').value,km:$('#mKm').value===''?null:+$('#mKm').value,soat:$('#mSoat').value,tecno:$('#mTec').value,compra:$('#mCom').value};
+ return {tipo:$('#mTipo').value,marca:$('#mMar').value.trim(),modelo:$('#mMod').value.trim(),anio:$('#mAnio').value,placa:$('#mPla').value.trim().toUpperCase(),cc:$('#mCc').value,color:$('#mCol').value.trim(),aceite:$('#mAce').value.trim(),refrig:$('#mRef').value,km:$('#mKm').value===''?null:+$('#mKm').value,soat:$('#mSoat').value,tecno:$('#mTec').value,compra:$('#mCom').value};
 }
 function vSetup(){
- return `<main class="auth"><div class="authbox" style="width:min(560px,100%)"><img class="logo" src="logo.png" alt="BikeX" width="128" height="128">
- <h1>Registra tu moto</h1>
+ return `<main class="auth"><div class="authbox" style="width:min(560px,100%)"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">
+ <h1>Registra tu vehículo</h1>
+ <p class="note" style="margin:-6px 0 0">Moto o carro. Después puedes agregar más vehículos.</p>
  <form novalidate id="fSetup">${camposMoto()}
-  <label class="row" style="display:flex"><input type="checkbox" id="sPre" checked style="width:22px;min-height:22px"> <span>Cargar la lista completa de mantenimiento (aceite, rodamientos, frenos, llantas…). Podrás editarla.</span></label>
-  <button class="pri">Guardar moto</button></form></div></main>`;
+  <label class="row" style="display:flex"><input type="checkbox" id="sPre" checked style="width:22px;min-height:22px"> <span>Cargar la lista completa de mantenimiento para este tipo de vehículo (aceite, rodamientos, frenos, llantas…). Podrás editarla.</span></label>
+  <button class="pri">Guardar vehículo</button></form></div></main>`;
 }
 
 // ---------- vistas principales ----------
@@ -434,11 +484,13 @@ function vInicio(L,A){
   <div class="sum"><a class="pill" href="#alertas"><i style="background:var(--bad)"></i>${cnt.bad} vencido${cnt.bad==1?'':'s'}</a><a class="pill" href="#alertas"><i style="background:var(--warn)"></i>${cnt.warn} pronto</a><a class="pill" href="#piezas"><i style="background:var(--ok)"></i>${cnt.ok} al día</a></div>
  </section>
  <div class="between"><h2>Alertas</h2>${A.length>3?`<a class="pill" href="#alertas">Ver las ${A.length}</a>`:''}</div>
- ${A.length?A.slice(0,3).map(alHtml).join(''):'<div class="empty">Todo al día. ¡Buen viaje! 🏍️</div>'}
+ ${A.length?A.slice(0,3).map(alHtml).join(''):`<div class="empty">Todo al día. ¡Buen viaje! ${tipoDe(S.moto).em}</div>`}
  <h2>Lo próximo a cambiar</h2>${prox.map(card).join('')||'<div class="empty">Aún no tienes piezas registradas.</div>'}`;
 }
 function vAlertas(A){
- return `<h1>Alertas</h1><p class="mut">Cambios vencidos o próximos, documentos y recordatorios.</p>
+ const otros=S.vehs.filter(v=>v.id!==S.act).map(v=>({v,n:alertasDe(v).filter(a=>a.st==='bad'||a.st==='warn')})).filter(x=>x.n.length);
+ return `<h1>Alertas</h1><p class="mut">${esc([S.moto.marca,S.moto.modelo].filter(Boolean).join(' '))}: cambios vencidos o próximos, documentos y recordatorios.</p>
+ ${otros.length?`<div class="card" style="border-color:rgba(242,194,48,.45)"><b>Tus otros vehículos también tienen alertas</b>${otros.map(({v,n})=>`<div class="between" style="margin-top:10px"><span>${ic(tipoDe(v.ficha).ic)} ${esc([v.ficha.marca,v.ficha.modelo].filter(Boolean).join(' '))} · <b>${n.length}</b></span><button data-act="usar:${esc(v.id)}:alertas">Ver</button></div>`).join('')}</div>`:''}
  ${A.length?A.map(alHtml).join(''):'<div class="empty">No hay alertas. Todo está al día.</div>'}
  <h2>Documentos</h2>
  ${[['soat','SOAT'],['tecno','Técnico-mecánica']].map(([k,n])=>{const e=docEstado(S.moto[k]);
@@ -459,29 +511,36 @@ function vHist(){
  <div class="stats"><div class="stat"><span class="sm mut">Registros</span><b>${H.length}</b></div><div class="stat"><span class="sm mut">Gastado en ${año}</span><b>${cop(totA)}</b></div><div class="stat"><span class="sm mut">Gastado en total</span><b>${cop(tot)}</b></div></div>
  <div style="margin-top:16px">${H.length?`<ul class="hist">${H.map(h=>`<li><span class="d">${fF(h.f)}</span><span>${esc(h.n)}${h.det?`<br><span class="sm mut">${esc(h.det)}</span>`:''}</span><span class="k">${nK(h.km)} km${h.costo?`<br>${cop(h.costo)}`:''}</span><button class="ghost red" data-act="delh:${esc(h.id)}" aria-label="Borrar registro">${msgs.delh===h.id?'¿Borrar?':'✕'}</button></li>`).join('')}</ul>`:'<div class="empty">Cuando registres un cambio aparecerá aquí.</div>'}</div>`;
 }
+function vehItem(v){
+ const f=v.ficha,t=tipoDe(f),n=alertasDe(v).filter(a=>a.st==='bad'||a.st==='warn').length;
+ return `<button class="vit ${v.id===S.act?'on':''}" data-act="usar:${esc(v.id)}">${ic(t.ic)}<span><b>${esc([f.marca,f.modelo].filter(Boolean).join(' ')||t.n)}</b><br><span class="sm mut">${t.n}${f.placa?' · '+esc(f.placa):''} · ${f.km==null?'sin km':nK(f.km)+' km'}</span></span><span class="sm">${v.id===S.act?'<span class="tag ok">En uso</span>':n?`<span class="tag warn">${n} alerta${n==1?'':'s'}</span>`:'<span class="tag info">Usar</span>'}</span></button>`;
+}
+function vehsHtml(){return `<div class="vlist">${S.vehs.map(vehItem).join('')}</div><div class="acts"><button class="pri" data-act="addveh">+ Agregar vehículo</button></div>`}
 function vMoto(){
  const m=S.moto,f=(l,v)=>`<div><span>${l}</span><b>${esc(v||'—')}</b></div>`;
  const e1=docEstado(m.soat),e2=docEstado(m.tecno);
- return `<div class="between"><h1>Mi moto</h1><button data-act="moto">Editar datos</button></div>
+ return `<div class="between"><h1>${tipoDe(m).mi}</h1><button data-act="moto">Editar datos</button></div>
  <section class="dash"><div class="between"><div><div class="mut sm">${esc(m.marca)}</div><h2 style="margin:0;font-size:34px">${esc(m.modelo)}</h2></div>${m.placa?`<span class="plate">${esc(m.placa)}</span>`:''}</div>
  <div class="odo"><b style="font-size:clamp(36px,9vw,56px)">${m.km==null?'—':nK(m.km)}</b><span>km</span></div></section>
  <h2>Ficha técnica</h2>
  <div class="ficha">${f('Marca',m.marca)}${f('Modelo',m.modelo)}${f('Año',m.anio)}${f('Placa',m.placa)}${f('Cilindraje',m.cc?m.cc+' cc':'')}${f('Color',m.color)}${f('Aceite',m.aceite)}${f('Refrigeración',m.refrig)}${f('Fecha de compra',m.compra?fF(m.compra):'')}</div>
  <h2>Documentos</h2>
  <div class="ficha"><div><span>SOAT</span><b>${fF(m.soat)}</b> ${e1?`<span class="tag ${e1.st}" style="display:inline-block;margin-top:6px">${e1.d<0?'Vencido':e1.st==='warn'?'Vence pronto':'Vigente'}</span>`:''}</div>
- <div><span>Técnico-mecánica</span><b>${fF(m.tecno)}</b> ${e2?`<span class="tag ${e2.st}" style="display:inline-block;margin-top:6px">${e2.d<0?'Vencida':e2.st==='warn'?'Vence pronto':'Vigente'}</span>`:''}</div></div>`;
+ <div><span>Técnico-mecánica</span><b>${fF(m.tecno)}</b> ${e2?`<span class="tag ${e2.st}" style="display:inline-block;margin-top:6px">${e2.d<0?'Vencida':e2.st==='warn'?'Vence pronto':'Vigente'}</span>`:''}</div></div>
+ <h2>Tus vehículos</h2><p class="sm mut" style="margin-top:-6px">Cada vehículo tiene sus propias piezas, alertas, tanqueos, historial y lujos.</p>${vehsHtml()}
+ ${S.vehs.length>1?`<div class="acts" style="margin-top:22px"><button class="ghost red" data-act="delveh">${msgs.delveh?'¿Seguro? Se borra este vehículo y todo su registro. Toca otra vez':'Eliminar este vehículo'}</button></div>`:''}`;
 }
 function vCuenta(){
  return `<h1>Cuenta</h1>
  <section class="dash"><div><div class="mut sm">Sesión iniciada como</div><h2 style="margin:4px 0 0">${esc(S.cuenta.nombre)}</h2><div class="mut">@${esc(S.cuenta.usuario)}</div></div>
  <p class="sm mut" style="margin:0">${modo==='nube'?'Tus datos están guardados en tu cuenta de Claude: privados y sincronizados entre tu celular y tu computador.':'Tus datos están guardados en este navegador de este computador. Haz respaldos de vez en cuando (abajo).'}</p>
  <p class="sm mut" style="margin:0">La sesión queda abierta en este dispositivo hasta que toques Cerrar sesión.</p>
- <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">BikeX v1.6</span></div></section>
+ <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">VehiX v2.0</span></div></section>
  <h2>Notificaciones</h2>
  <div class="card"><p class="sm mut" style="margin-top:0">${'Notification' in window&&Notification.permission==='granted'?'✅ Activadas. Te avisaré de cambios vencidos o próximos, SOAT y técnico-mecánica (una vez al día por alerta) mientras la app o el navegador estén abiertos.':'Actívalas para recibir avisos de cambios vencidos o próximos, SOAT y técnico-mecánica.'}</p>
  <div class="acts"><button class="pri" data-noti="activar">Activar notificaciones</button><button data-noti="probar">Probar notificación</button></div><div class="msg">${esc(msgs.noti||'')}</div></div>
  <h2>${esIOS?'Face ID':'Entrar con huella o rostro'}</h2>
- <div class="card"><p class="sm mut" style="margin-top:0">${!bioOK?`Aquí no está disponible. Funciona en la app instalada: abre BikeX desde el ícono de tu pantalla de inicio${esIOS?' del iPhone':''}.`:bioGet()?`✅ Activado en este dispositivo. Al abrir BikeX después de cerrar sesión, entra con ${BIO}.`:`Actívalo para entrar sin escribir tu contraseña. Se guarda solo en este dispositivo.`}</p>
+ <div class="card"><p class="sm mut" style="margin-top:0">${!bioOK?`Aquí no está disponible. Funciona en la app instalada: abre VehiX desde el ícono de tu pantalla de inicio${esIOS?' del iPhone':''}.`:bioGet()?`✅ Activado en este dispositivo. Al abrir VehiX después de cerrar sesión, entra con ${BIO}.`:`Actívalo para entrar sin escribir tu contraseña. Se guarda solo en este dispositivo.`}</p>
  ${bioOK?`<div class="acts">${bioGet()?`<button data-act="bioQuitar">Desactivar ${BIO}</button>`:`<button class="pri" data-act="bioActivar">${icFace}Activar ${BIO}</button>`}</div>`:''}
  <div class="msg">${esc(msgs.bio||'')}</div></div>
  <h2>Cambiar contraseña</h2>
@@ -489,8 +548,8 @@ function vCuenta(){
  <div class="g2"><label>Nueva contraseña<input id="pN" type="password" required minlength="4" autocomplete="new-password"></label><label>Repítela<input id="pN2" type="password" required autocomplete="new-password"></label></div>
  <div class="msg">${esc(msgs.pw||'')}</div><div><button>Cambiar</button></div></form>
  <h2>Respaldo</h2>
- <div class="card"><p class="sm mut" style="margin-top:0">Copia este texto y guárdalo como copia de seguridad. Para restaurar, pégalo y pulsa Restaurar (no cambia tu usuario ni contraseña).</p>
- <textarea id="bk" aria-label="Respaldo">${esc(JSON.stringify({moto:S.moto,items:S.items,hist:S.hist,tanq:S.tanq,lujos:S.lujos}))}</textarea>
+ <div class="card"><p class="sm mut" style="margin-top:0">Copia este texto y guárdalo como copia de seguridad (incluye todos tus vehículos). Para restaurar, pégalo y pulsa Restaurar (no cambia tu usuario ni contraseña).</p>
+ <textarea id="bk" aria-label="Respaldo">${esc(JSON.stringify((({vehs,act})=>({app:'VehiX',v:3,vehs,act}))(datos())))}</textarea>
  <div class="acts"><button data-act="copiar">Copiar</button><button data-act="restaurar">Restaurar</button><button class="ghost" data-act="cargarPre">Agregar piezas que falten de la lista típica</button></div>
  <div class="msg">${esc(msgs.bk||'')}</div></div>`;
 }
@@ -502,13 +561,15 @@ function render(){
  S.lujos.forEach(x=>{if(x.nombre==null)x.nombre=x.n??'';if(!x.cat)x.cat='Otro'}); // compatibilidad con lujos guardados con el formato anterior (campo n)
  if(!S.cuenta||!sesion){$('#app').innerHTML=vAuth();return}
  if(!S.moto){$('#app').innerHTML=vSetup();return}
+ const oa=S.vehs.filter(v=>v.id!==S.act).some(v=>alertasDe(v).some(a=>a.st==='bad'));
  let tab=location.hash.slice(1);
  if(![...TABS.map(t=>t[0]),'cuenta'].includes(tab))tab='inicio';
  const L=S.items.map(it=>({it,...calc(it)})).sort((a,b)=>b.p-a.p);
  const A=alertas(),nA=A.filter(a=>a.st!=='info').length;
- const navA=(cls)=>TABS.map(([k,n,i])=>`<a href="#${k}" class="${tab===k?'on':''}" aria-label="${n}" ${tab===k?'aria-current="page"':''}>${ic(i)}<span>${n}</span>${k==='alertas'&&nA?`<span class="badge">${nA}</span>`:''}</a>`).join('');
+ const navA=(cls)=>TABS.map(([k,n,i])=>`<a href="#${k}" class="${tab===k?'on':''}" aria-label="${n}" ${tab===k?'aria-current="page"':''}>${ic(i)}<span>${n}</span>${k==='alertas'&&(nA||oa)?`<span class="badge">${nA||'!'}</span>`:''}</a>`).join('');
  const body={lujos:vLujos,tanqueos:vTanq,inicio:()=>vInicio(L,A),alertas:()=>vAlertas(A),piezas:()=>vPiezas(L),historial:vHist,moto:vMoto,cuenta:vCuenta}[tab]();
- $('#app').innerHTML=`<header class="top"><div class="topin"><a class="brand" href="#inicio" style="color:inherit;text-decoration:none"><img src="logo-64.png" alt="" width="34" height="34"><span>Bike<span class="x">X</span></span></a>
+ $('#app').innerHTML=`<header class="top"><div class="topin"><a class="brand" href="#inicio" aria-label="VehiX, ir al inicio" style="color:inherit;text-decoration:none"><img src="logo-64.png" alt="" width="34" height="34"><span>Vehi<span class="x">X</span></span></a>
+ <button class="vsel" data-act="vehs" aria-label="Cambiar de vehículo">${ic(tipoDe(S.moto).ic)}<span>${esc(S.moto.modelo||tipoDe(S.moto).n)}</span>▾</button>
  <nav class="tabs" aria-label="Secciones">${navA()}</nav>
  <a class="av" href="#cuenta" title="Cuenta" aria-label="Cuenta" style="text-decoration:none">${esc(S.cuenta.nombre.trim().charAt(0).toUpperCase()||'U')}</a></div></header>
  <main class="wrap">${msgs.global?`<div class="al warn"><span>${ic('alert')}</span><div class="s">${esc(msgs.global)}</div><button class="ghost" data-act="cerrarAviso">OK</button></div>`:''}${body}</main>
@@ -540,8 +601,8 @@ function doneForm(it){
 const abrir=(html,k,id)=>{modal={html,k,id};render()};
 const cerrar=()=>{modal=null;msgs.delit=0;render()};
 const byId=id=>S.items.find(x=>x.id===id);
-const cargarPresets=km=>{const ex=new Set(S.items.map(i=>i.nombre.toLowerCase()));let n=0;
- PRESETS.forEach(p=>{if(!ex.has(p[0].toLowerCase())){S.items.push({id:uid(),nombre:p[0],cat:p[1],cadaKm:p[2],cadaMeses:p[3],nota:p[4],ultKm:km,ultFecha:hoy()});n++}});return n};
+const cargarPresets=(km,tipo)=>{const ex=new Set(S.items.map(i=>i.nombre.toLowerCase()));let n=0;
+ ((tipo||(S.moto&&S.moto.tipo))==='carro'?PRESETS_CARRO:PRESETS).forEach(p=>{if(!ex.has(p[0].toLowerCase())){S.items.push({id:uid(),nombre:p[0],cat:p[1],cadaKm:p[2],cadaMeses:p[3],nota:p[4],ultKm:km,ultFecha:hoy()});n++}});return n};
 
 // ---------- eventos ----------
 document.addEventListener('click',async e=>{
@@ -552,7 +613,7 @@ document.addEventListener('click',async e=>{
  if(k==='add')return abrir(itemForm(),'item');
  if(k==='edit')return abrir(itemForm(byId(id)),'item',id);
  if(k==='done')return abrir(doneForm(byId(id)),'done',id);
- if(k==='moto')return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fMoto"><h2 style="margin:0">Datos de la moto</h2>${camposMoto(S.moto)}<div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`,'moto');
+ if(k==='moto')return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fMoto"><h2 style="margin:0">Datos del vehículo</h2>${camposMoto(S.moto)}<div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`,'moto');
  if(k==='lujo')return abrir(lujoForm(),'lujo');
  if(k==='elujo')return abrir(lujoForm(S.lujos.find(x=>x.id===id)),'lujo',id);
  if(k==='dellujo'){if(msgs.dellujo!==id){msgs.dellujo=id;return render()}S.lujos=S.lujos.filter(x=>x.id!==id);msgs.dellujo='';return save()}
@@ -569,16 +630,20 @@ document.addEventListener('click',async e=>{
   return render();
  }
  if(k==='bioQuitar'){try{localStorage.removeItem('motoBio')}catch(er){}msgs.bio=`${BIOm} desactivado en este dispositivo.`;return render()}
+ if(k==='vehs')return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Vehículos"><div class="dlg"><h2 style="margin:0">Tus vehículos</h2>${vehsHtml()}<div class="acts"><button class="ghost" data-act="cerrar">Cerrar</button></div></div></div>`,'vehs');
+ if(k==='usar'){const [vid,dest]=id.split(':');sync();S.act=vid;enlazar();modal=null;filtro='Todos';msgs={};if(dest)location.hash=dest;return save()}
+ if(k==='addveh')return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fVeh"><h2 style="margin:0">Agregar vehículo</h2>${camposMoto()}<label class="row" style="display:flex"><input type="checkbox" id="sPre" checked style="width:22px;min-height:22px"> <span>Cargar la lista de mantenimiento para este tipo de vehículo</span></label><div class="acts"><button class="pri">Guardar vehículo</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`,'veh');
+ if(k==='delveh'){if(S.vehs.length<2)return;if(!msgs.delveh){msgs.delveh=1;return render()}S.vehs=S.vehs.filter(v=>v.id!==S.act);S.act=S.vehs[0].id;enlazar();msgs.delveh=0;location.hash='inicio';return save()}
  if(k==='cerrar')return cerrar();
  if(k==='cerrarAviso'){msgs.global='';return render()}
  if(k==='delit'){if(!msgs.delit){msgs.delit=1;modal.html=itemForm(byId(modal.id));return render()}S.items=S.items.filter(x=>x.id!==modal.id);modal=null;msgs.delit=0;return save()}
  if(k==='delh'){if(msgs.delh!==id){msgs.delh=id;return render()}S.hist=S.hist.filter(h=>h.id!==id);msgs.delh='';return save()}
  if(k==='salir'){sesion=false;try{localStorage.removeItem('motoSes')}catch(e){}msgs={};try{history.replaceState(null,'',location.pathname+location.search)}catch(er){}return render()}
  if(k==='copiar'){try{await navigator.clipboard.writeText($('#bk').value);msgs.bk='Copiado.'}catch(er){$('#bk').select();msgs.bk='Selecciona el texto y cópialo manualmente.'}return render()}
- if(k==='restaurar'){try{const N=JSON.parse($('#bk').value);if(!N.moto||!Array.isArray(N.items))throw 0;S.moto=N.moto;S.items=N.items;S.hist=N.hist||[];S.tanq=N.tanq||S.tanq||[];S.lujos=N.lujos||S.lujos||[];msgs.bk='Respaldo restaurado.';save()}catch(er){msgs.bk='El texto no es un respaldo válido.';render()}return}
- if(k==='cargarPre'){const n=cargarPresets(S.moto.km);msgs.bk=n?`Se agregaron ${n} piezas.`:'Ya tienes todas las piezas de la lista.';return save()}
+ if(k==='restaurar'){try{const N=JSON.parse($('#bk').value);if(Array.isArray(N.vehs)&&N.vehs.length){S.vehs=N.vehs;S.act=N.act;normalizar();msgs.bk='Respaldo restaurado.';return save()}if(!N.moto||!Array.isArray(N.items))throw 0;N.moto.tipo=N.moto.tipo||S.moto.tipo||'moto';S.moto=N.moto;S.items=N.items;S.hist=N.hist||[];S.tanq=N.tanq||S.tanq||[];S.lujos=N.lujos||S.lujos||[];msgs.bk='Respaldo restaurado.';save()}catch(er){msgs.bk='El texto no es un respaldo válido.';render()}return}
+ if(k==='cargarPre'){const n=cargarPresets(S.moto.km,S.moto.tipo);msgs.bk=n?`Se agregaron ${n} piezas.`:'Ya tienes todas las piezas de la lista.';return save()}
  if(k==='olvido')return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fOlv"><h2 style="margin:0">Restablecer contraseña</h2>
-  <p class="sm mut" style="margin:0">Como esta app solo la abres tú con tu cuenta de Claude, puedes crear una contraseña nueva. Tus datos de la moto no se borran.</p>
+  <p class="sm mut" style="margin:0">Como esta app solo la abres tú con tu cuenta de Claude, puedes crear una contraseña nueva. Tus datos de los vehículos no se borran.</p>
   <label>Nueva contraseña<input id="oN" type="password" required minlength="4" autocomplete="new-password"></label>
   <label>Escribe RESTABLECER para confirmar<input id="oC" required autocapitalize="characters"></label>
   <div class="msg" id="oMsg"></div><div class="acts"><button class="pri">Restablecer</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`,'olv');
@@ -613,7 +678,10 @@ async function enviar(fm0){
   const salt=uid();S.cuenta.salt=salt;S.cuenta.hash=await hashPw(v('#oN'),salt);modal=null;msgs.auth='Contraseña cambiada. Ya puedes entrar.';return save();
  }
  if(f==='fSetup'){
-  S.moto=leerMoto();S.moto.kmFecha=S.moto.km==null?'':hoy();if($('#sPre').checked)cargarPresets(S.moto.km);location.hash='inicio';return save();
+  nuevoVeh(leerMoto(),$('#sPre').checked);location.hash='inicio';return save();
+ }
+ if(f==='fVeh'){
+  nuevoVeh(leerMoto(),$('#sPre').checked);modal=null;location.hash='inicio';return save();
  }
  if(f==='fMoto'){
   const n=leerMoto();if(n.km!=null&&n.km!==S.moto.km)S.moto.kmFecha=hoy();Object.assign(S.moto,n);modal=null;return save();
@@ -621,7 +689,7 @@ async function enviar(fm0){
  if(f==='fOdo'){
   if(!v('#odo')){msgs.odo='Escribe el kilometraje del odómetro.';return render()}
   const km=+v('#odo');
-  if(S.moto.km!=null&&km<S.moto.km){msgs.odo=`Es menor que ${nK(S.moto.km)} km. Si fue un error, corrígelo en Mi moto → Editar datos.`;return render()}
+  if(S.moto.km!=null&&km<S.moto.km){msgs.odo=`Es menor que ${nK(S.moto.km)} km. Si fue un error, corrígelo en Vehículos → Editar datos.`;return render()}
   msgs.odo='';S.moto.km=km;S.moto.kmFecha=hoy();return save();
  }
  if(f==='fIt'){
@@ -679,9 +747,10 @@ async function mostrar(t,body,tag){
 }
 async function revisarAlertas(forzar){
  if(!NOTI_OK()||Notification.permission!=='granted'||!S.moto)return;
- const A=alertas(),env=lsGet('motoNotif')||{},d=hoy();let n=0;
- for(const a of A){const key=a.t+'|'+a.st;if(!forzar&&env[key]===d)continue;env[key]=d;n++;
-  await mostrar((a.st==='bad'?'⚠️ ':a.st==='warn'?'🔔 ':'ℹ️ ')+a.t,a.s,key)}
+ const env=lsGet('motoNotif')||{},d=hoy(),varios=S.vehs.length>1;let n=0;
+ for(const v of S.vehs){const nom=[v.ficha.marca,v.ficha.modelo].filter(Boolean).join(' ');
+  for(const a of alertasDe(v)){const key=(varios?v.id+'|':'')+a.t+'|'+a.st;if(!forzar&&env[key]===d)continue;env[key]=d;n++;
+   await mostrar((a.st==='bad'?'⚠️ ':a.st==='warn'?'🔔 ':'ℹ️ ')+a.t+(varios&&nom?' · '+nom:''),a.s,key)}}
  lsSet('motoNotif',env);return n;
 }
 if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -689,7 +758,7 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-noti]');if(!b)return;
  if(!NOTI_OK()){msgs.noti='Este navegador no permite notificaciones aquí. Abre la app en http://localhost:8000.';return render()}
  if(b.dataset.noti==='activar'){const p=await Notification.requestPermission();msgs.noti=p==='granted'?'Notificaciones activadas.':'Permiso denegado. Actívalo en la configuración del navegador (candado junto a la dirección).';render();if(p==='granted')revisarAlertas(true)}
- if(b.dataset.noti==='probar'){if(Notification.permission!=='granted'){msgs.noti='Primero activa las notificaciones.';return render()}const n=await revisarAlertas(true);if(!n)mostrar('BikeX','Todo al día. Así se verán tus alertas. 🏍️','prueba');msgs.noti='Notificación enviada.';render()}
+ if(b.dataset.noti==='probar'){if(Notification.permission!=='granted'){msgs.noti='Primero activa las notificaciones.';return render()}const n=await revisarAlertas(true);if(!n)mostrar('VehiX','Todo al día. Así se verán tus alertas. 🏍️','prueba');msgs.noti='Notificación enviada.';render()}
 });
 setInterval(()=>revisarAlertas(false),30*60*1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarAlertas(false)});
