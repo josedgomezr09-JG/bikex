@@ -1,5 +1,5 @@
 // Service worker: funciona sin internet y abre la app al tocar una notificación
-const CACHE = 'bikex-v2';
+const CACHE = 'bikex-v3';
 const ARCHIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './logo.png', './logo-64.png'];
 
 self.addEventListener('install', e => {

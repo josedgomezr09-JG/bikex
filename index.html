@@ -86,7 +86,9 @@ button.link{background:none;border:0;padding:0;min-height:44px;color:#4d9bff;tex
 .dlg{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(520px,100%);max-height:92vh;overflow:auto;display:grid;gap:12px}
 label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.msg{font-size:14px;color:var(--warn);min-height:1em}.inv{border-color:var(--bad)!important;box-shadow:0 0 0 2px rgba(255,77,77,.35)}.dash .msg:empty{display:none}
+.msg{font-size:14px;color:var(--warn);min-height:1em}.bio{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;font-size:17px;background:transparent;border:1.5px solid var(--acc2);color:var(--ink)}.bio .i,.pri .i{width:24px;height:24px}button.pri{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.sep{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13px}.sep::before,.sep::after{content:'';flex:1;height:1px;background:var(--line)}
+.inv{border-color:var(--bad)!important;box-shadow:0 0 0 2px rgba(255,77,77,.35)}.dash .msg:empty{display:none}
 .empty{border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mut)}
 .auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(90% 60% at 50% 0%,#0b2a5c 0%,transparent 70%)}
 .authbox{width:min(420px,100%);display:grid;gap:14px}
@@ -216,7 +218,8 @@ async function iniciar(){
   }catch(e){ref=null;modo='local';if(loc)S=loc;msgs.global='No se pudo conectar con la nube; usando los datos de este dispositivo.'}
  }else{modo='local';if(loc)S=loc}
  migrarV1();
- try{sesion=sessionStorage.getItem('motoSes')===(S.cuenta&&S.cuenta.usuario)}catch(e){}
+ try{sesion=localStorage.getItem('motoSes')===(S.cuenta&&S.cuenta.usuario)}catch(e){}
+ await bioCheck();
  cargado=true;render();
 }
 
@@ -292,6 +295,34 @@ function tanqForm(t){
 }
 
 
+// ---------- Face ID / biometría (WebAuthn, llave de acceso del dispositivo) ----------
+let bioOK=false;
+const esIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const BIO=esIOS?'Face ID':'huella o rostro';
+const BIOm=BIO[0].toUpperCase()+BIO.slice(1);
+const b64u={enc:b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),
+ dec:s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0))};
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const bioGet=()=>{const b=lsGet('motoBio');return b&&S.cuenta&&b.usuario===S.cuenta.usuario?b:null};
+async function bioCheck(){
+ try{bioOK=window.self===window.top&&!!window.PublicKeyCredential&&window.isSecureContext&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()}catch(e){bioOK=false}
+}
+async function bioActivar(){
+ const cred=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:'BikeX',id:location.hostname},
+  user:{id:rnd(16),name:S.cuenta.usuario,displayName:S.cuenta.nombre||S.cuenta.usuario},
+  pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+  authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000,attestation:'none'}});
+ lsSet('motoBio',{usuario:S.cuenta.usuario,id:b64u.enc(cred.rawId)});
+}
+async function bioVerificar(){
+ const b=bioGet();if(!b)throw new Error('no está activado en este dispositivo');
+ const a=await navigator.credentials.get({publicKey:{challenge:rnd(32),rpId:location.hostname,
+  allowCredentials:[{type:'public-key',id:b64u.dec(b.id),transports:['internal']}],userVerification:'required',timeout:60000}});
+ if(b64u.enc(a.rawId)!==b.id)throw new Error('llave distinta');
+ if(!(new Uint8Array(a.response.authenticatorData)[32]&4))throw new Error('el dispositivo no verificó tu identidad');
+}
+const icFace='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9v1M15 9v1M12 9v4h-1M9 16c1.6 1.2 4.4 1.2 6 0"/></svg>';
+
 // ---------- vistas de acceso ----------
 function vAuth(){
  const reg=!S.cuenta;
@@ -305,12 +336,13 @@ function vAuth(){
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Crear cuenta</button></form>`
  :`<form novalidate id="fLog" autocomplete="on">
+   ${bioOK&&bioGet()?`<button type="button" class="bio" data-act="bioEntrar">${icFace}Entrar con ${BIO}</button><div class="sep"><span>o con tu contraseña</span></div>`:''}
    <label>Usuario<input id="lUsu" required autocomplete="username" autocapitalize="none" value="${esc(S.cuenta.usuario)}"></label>
    <label>Contraseña<input id="lPw" type="password" required autocomplete="current-password"></label>
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Entrar</button>
    <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
- <p class="note">BikeX v1.4 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ <p class="note">BikeX v1.5 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
  </div></main>${modal?modal.html:''}`;
 }
 function camposMoto(m){
@@ -408,10 +440,15 @@ function vCuenta(){
  return `<h1>Cuenta</h1>
  <section class="dash"><div><div class="mut sm">Sesión iniciada como</div><h2 style="margin:4px 0 0">${esc(S.cuenta.nombre)}</h2><div class="mut">@${esc(S.cuenta.usuario)}</div></div>
  <p class="sm mut" style="margin:0">${modo==='nube'?'Tus datos están guardados en tu cuenta de Claude: privados y sincronizados entre tu celular y tu computador.':'Tus datos están guardados en este navegador de este computador. Haz respaldos de vez en cuando (abajo).'}</p>
- <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">BikeX v1.4</span></div></section>
+ <p class="sm mut" style="margin:0">La sesión queda abierta en este dispositivo hasta que toques Cerrar sesión.</p>
+ <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">BikeX v1.5</span></div></section>
  <h2>Notificaciones</h2>
  <div class="card"><p class="sm mut" style="margin-top:0">${'Notification' in window&&Notification.permission==='granted'?'✅ Activadas. Te avisaré de cambios vencidos o próximos, SOAT y técnico-mecánica (una vez al día por alerta) mientras la app o el navegador estén abiertos.':'Actívalas para recibir avisos de cambios vencidos o próximos, SOAT y técnico-mecánica.'}</p>
  <div class="acts"><button class="pri" data-noti="activar">Activar notificaciones</button><button data-noti="probar">Probar notificación</button></div><div class="msg">${esc(msgs.noti||'')}</div></div>
+ <h2>${esIOS?'Face ID':'Entrar con huella o rostro'}</h2>
+ <div class="card"><p class="sm mut" style="margin-top:0">${!bioOK?`Aquí no está disponible. Funciona en la app instalada: abre BikeX desde el ícono de tu pantalla de inicio${esIOS?' del iPhone':''}.`:bioGet()?`✅ Activado en este dispositivo. Al abrir BikeX después de cerrar sesión, entra con ${BIO}.`:`Actívalo para entrar sin escribir tu contraseña. Se guarda solo en este dispositivo.`}</p>
+ ${bioOK?`<div class="acts">${bioGet()?`<button data-act="bioQuitar">Desactivar ${BIO}</button>`:`<button class="pri" data-act="bioActivar">${icFace}Activar ${BIO}</button>`}</div>`:''}
+ <div class="msg">${esc(msgs.bio||'')}</div></div>
  <h2>Cambiar contraseña</h2>
  <form novalidate id="fPw" class="card" style="display:grid;gap:10px"><label>Contraseña actual<input id="pA" type="password" required autocomplete="current-password"></label>
  <div class="g2"><label>Nueva contraseña<input id="pN" type="password" required minlength="4" autocomplete="new-password"></label><label>Repítela<input id="pN2" type="password" required autocomplete="new-password"></label></div>
@@ -482,11 +519,21 @@ document.addEventListener('click',async e=>{
  if(k==='tanq')return abrir(tanqForm(),'tanq');
  if(k==='etanq')return abrir(tanqForm(S.tanq.find(t=>t.id===id)),'tanq',id);
  if(k==='deltq'){if(msgs.deltq!==id){msgs.deltq=id;return render()}S.tanq=S.tanq.filter(t=>t.id!==id);msgs.deltq='';return save()}
+ if(k==='bioEntrar'){
+  try{await bioVerificar();sesion=true;try{localStorage.setItem('motoSes',S.cuenta.usuario)}catch(er){}msgs={};location.hash='inicio';return render()}
+  catch(er){msgs.auth=er&&er.name==='NotAllowedError'?`No se pudo verificar con ${BIO}. Intenta otra vez o entra con tu contraseña.`:`No se pudo usar ${BIO}: ${er&&er.message||er}`;return render()}
+ }
+ if(k==='bioActivar'){
+  try{await bioActivar();msgs.bio=`${BIOm} activado. Ya puedes entrar sin contraseña en este dispositivo.`}
+  catch(er){msgs.bio=er&&er.name==='NotAllowedError'?'Se canceló la activación.':`No se pudo activar: ${er&&er.message||er}`}
+  return render();
+ }
+ if(k==='bioQuitar'){try{localStorage.removeItem('motoBio')}catch(er){}msgs.bio=`${BIOm} desactivado en este dispositivo.`;return render()}
  if(k==='cerrar')return cerrar();
  if(k==='cerrarAviso'){msgs.global='';return render()}
  if(k==='delit'){if(!msgs.delit){msgs.delit=1;modal.html=itemForm(byId(modal.id));return render()}S.items=S.items.filter(x=>x.id!==modal.id);modal=null;msgs.delit=0;return save()}
  if(k==='delh'){if(msgs.delh!==id){msgs.delh=id;return render()}S.hist=S.hist.filter(h=>h.id!==id);msgs.delh='';return save()}
- if(k==='salir'){sesion=false;try{sessionStorage.removeItem('motoSes')}catch(e){}msgs={};try{history.replaceState(null,'',location.pathname+location.search)}catch(er){}return render()}
+ if(k==='salir'){sesion=false;try{localStorage.removeItem('motoSes')}catch(e){}msgs={};try{history.replaceState(null,'',location.pathname+location.search)}catch(er){}return render()}
  if(k==='copiar'){try{await navigator.clipboard.writeText($('#bk').value);msgs.bk='Copiado.'}catch(er){$('#bk').select();msgs.bk='Selecciona el texto y cópialo manualmente.'}return render()}
  if(k==='restaurar'){try{const N=JSON.parse($('#bk').value);if(!N.moto||!Array.isArray(N.items))throw 0;S.moto=N.moto;S.items=N.items;S.hist=N.hist||[];S.tanq=N.tanq||[];msgs.bk='Respaldo restaurado.';save()}catch(er){msgs.bk='El texto no es un respaldo válido.';render()}return}
  if(k==='cargarPre'){const n=cargarPresets(S.moto.km);msgs.bk=n?`Se agregaron ${n} piezas.`:'Ya tienes todas las piezas de la lista.';return save()}
@@ -514,12 +561,12 @@ async function enviar(fm0){
  if(f==='fReg'){
   if(v('#rPw')!==v('#rPw2')){msgs.auth='Las contraseñas no coinciden.';return render()}
   const salt=uid();S.cuenta={nombre:v('#rNom').trim(),usuario:v('#rUsu').trim().toLowerCase(),salt,hash:await hashPw(v('#rPw'),salt)};
-  sesion=true;try{sessionStorage.setItem('motoSes',S.cuenta.usuario)}catch(er){}msgs={};return save();
+  sesion=true;try{localStorage.setItem('motoSes',S.cuenta.usuario)}catch(er){}msgs={};return save();
  }
  if(f==='fLog'){
   const ok=v('#lUsu').trim().toLowerCase()===S.cuenta.usuario&&await hashPw(v('#lPw'),S.cuenta.salt)===S.cuenta.hash;
   if(!ok){msgs.auth='Usuario o contraseña incorrectos.';return render()}
-  sesion=true;try{sessionStorage.setItem('motoSes',S.cuenta.usuario)}catch(er){}msgs={};location.hash='inicio';return render();
+  sesion=true;try{localStorage.setItem('motoSes',S.cuenta.usuario)}catch(er){}msgs={};location.hash='inicio';return render();
  }
  if(f==='fOlv'){
   if(v('#oC').trim().toUpperCase()!=='RESTABLECER'){$('#oMsg').textContent='Escribe RESTABLECER para confirmar.';return}

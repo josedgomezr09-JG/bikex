@@ -262,11 +262,13 @@ def _(b):
     sin_errores(pg); ctx.close()
 
 
-@caso("AUTH", "A-04", "La sesión se mantiene al recargar y se pide login en una pestaña nueva")
+@caso("AUTH", "A-04", "La sesión sigue abierta al recargar y al abrir la app de nuevo, hasta que se cierre")
 def _(b):
     ctx, pg = listo(b)
     pg.reload(); pg.wait_for_selector("#fOdo")
-    pg2 = ctx.new_page(); pg2.goto(BASE + "?test"); pg2.wait_for_selector("#fLog")
+    pg2 = ctx.new_page(); pg2.goto(BASE + "?test"); pg2.wait_for_selector("#fOdo")
+    pg2.close(); ir(pg, "cuenta"); pg.click("[data-act=salir]"); pg.wait_for_selector("#fLog")
+    pg3 = ctx.new_page(); pg3.goto(BASE + "?test"); pg3.wait_for_selector("#fLog")
     ctx.close()
 
 
@@ -297,6 +299,47 @@ def _(b):
 # =====================================================================
 # MOTO / ODO
 # =====================================================================
+def autenticador(ctx, pg, verificado=True):
+    cdp = ctx.new_cdp_session(pg); cdp.send("WebAuthn.enable")
+    r = cdp.send("WebAuthn.addVirtualAuthenticator", {"options": {"protocol": "ctap2", "transport": "internal",
+        "hasResidentKey": True, "hasUserVerification": True, "isUserVerified": verificado, "automaticPresenceSimulation": True}})
+    return cdp, r["authenticatorId"]
+
+
+@caso("AUTH", "A-07", "Face ID: se activa en Cuenta, la sesión se cierra y se vuelve a entrar sin contraseña")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA: Face ID solo funciona en la app instalada, no dentro de Claude")
+    ctx, pg = nueva(b); cdp, aid = autenticador(ctx, pg)
+    registrar(pg); moto(pg, presets=False); ir(pg, "cuenta")
+    pg.click("[data-act=bioActivar]")
+    check(espera_texto(pg, "main", "activado. Ya puedes entrar"), pg.inner_text("main")[:300])
+    check(len(cdp.send("WebAuthn.getCredentials", {"authenticatorId": aid})["credentials"]) == 1, "no creó la llave")
+    pg.click("[data-act=salir]"); pg.wait_for_selector("[data-act=bioEntrar]")
+    pg.click("[data-act=bioEntrar]"); pg.wait_for_selector("#fOdo")
+    check(pg.evaluate("localStorage.getItem('motoSes')") == "jose", "no guardó la sesión")
+    sin_errores(pg); ctx.close()
+
+
+@caso("AUTH", "A-08", "Face ID: si el dispositivo no verifica a la persona, no deja entrar")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA: Face ID solo funciona en la app instalada, no dentro de Claude")
+    ctx, pg = nueva(b); cdp, aid = autenticador(ctx, pg)
+    registrar(pg); moto(pg, presets=False); ir(pg, "cuenta"); pg.click("[data-act=bioActivar]")
+    check(espera_texto(pg, "main", "activado"), "no activó")
+    cdp.send("WebAuthn.setUserVerified", {"authenticatorId": aid, "isUserVerified": False})
+    pg.click("[data-act=salir]"); pg.click("[data-act=bioEntrar]")
+    check(espera_texto(pg, "#fLog", "No se pudo"), pg.inner_text("#fLog")[:200])
+    check(pg.locator("#fOdo").count() == 0, "entró sin verificar"); ctx.close()
+
+
+@caso("AUTH", "A-09", "Sin Face ID disponible, la app lo explica y el login con contraseña sigue igual")
+def _(b):
+    ctx, pg = listo(b, presets=False); ir(pg, "cuenta")
+    check("no está disponible" in pg.inner_text("main") and pg.locator("[data-act=bioActivar]").count() == 0, "muestra botón sin soporte")
+    pg.click("[data-act=salir]"); check(pg.locator("[data-act=bioEntrar]").count() == 0, "botón Face ID sin activar")
+    ctx.close()
+
+
 @caso("MOTO", "M-01", "Registro de moto exige campos obligatorios")
 def _(b):
     ctx, pg = nueva(b); registrar(pg)
