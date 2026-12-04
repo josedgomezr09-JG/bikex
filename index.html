@@ -241,7 +241,7 @@ async function flush(){
  writing=false;
  if(dirty){dirty=false;flush()}
 }
-function save(){if(S.moto&&S.moto.km!=null)S.items.forEach(i=>{if(i.ultKm==null)i.ultKm=S.moto.km});S.ts=Date.now();lsSet('motoApp2',datos());clearTimeout(wT);wT=setTimeout(flush,500);render()}
+function save(){if(S.moto&&S.moto.km!=null)S.items.forEach(i=>{if(i.ultKm==null)i.ultKm=S.moto.km});S.ts=Date.now();lsSet('motoApp2',datos());clearTimeout(wT);wT=setTimeout(flush,500);render();try{programarNativo()}catch(e){}}
 function aviso(t){msgs.global=t;render()}
 
 async function hashPw(pw,salt){
@@ -537,10 +537,10 @@ function vCuenta(){
  <p class="sm mut" style="margin:0">La sesión queda abierta en este dispositivo hasta que toques Cerrar sesión.</p>
  <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">VehiX v2.0</span></div></section>
  <h2>Notificaciones</h2>
- <div class="card"><p class="sm mut" style="margin-top:0">${'Notification' in window&&Notification.permission==='granted'?'✅ Activadas. Te avisaré de cambios vencidos o próximos, SOAT y técnico-mecánica (una vez al día por alerta) mientras la app o el navegador estén abiertos.':'Actívalas para recibir avisos de cambios vencidos o próximos, SOAT y técnico-mecánica.'}</p>
+ <div class="card"><p class="sm mut" style="margin-top:0">${notiPerm()==='granted'?(NAT()?'✅ Activadas. Te aviso de cambios vencidos o próximos, SOAT y técnico-mecánica, una vez al día por alerta, aunque la app esté cerrada.':'✅ Activadas. Te avisaré de cambios vencidos o próximos, SOAT y técnico-mecánica (una vez al día por alerta) mientras la app o el navegador estén abiertos.'):'Actívalas para recibir avisos de cambios vencidos o próximos, SOAT y técnico-mecánica.'}</p>
  <div class="acts"><button class="pri" data-noti="activar">Activar notificaciones</button><button data-noti="probar">Probar notificación</button></div><div class="msg">${esc(msgs.noti||'')}</div></div>
  <h2>${esIOS?'Face ID':'Entrar con huella o rostro'}</h2>
- <div class="card"><p class="sm mut" style="margin-top:0">${!bioOK?`Aquí no está disponible. Funciona en la app instalada: abre VehiX desde el ícono de tu pantalla de inicio${esIOS?' del iPhone':''}.`:bioGet()?`✅ Activado en este dispositivo. Al abrir VehiX después de cerrar sesión, entra con ${BIO}.`:`Actívalo para entrar sin escribir tu contraseña. Se guarda solo en este dispositivo.`}</p>
+ <div class="card"><p class="sm mut" style="margin-top:0">${!bioOK?(NAT()?'En la app de Android todavía no está disponible. Entra con tu contraseña: la sesión queda abierta hasta que la cierres.':`Aquí no está disponible. Funciona en la app instalada: abre VehiX desde el ícono de tu pantalla de inicio${esIOS?' del iPhone':''}.`):bioGet()?`✅ Activado en este dispositivo. Al abrir VehiX después de cerrar sesión, entra con ${BIO}.`:`Actívalo para entrar sin escribir tu contraseña. Se guarda solo en este dispositivo.`}</p>
  ${bioOK?`<div class="acts">${bioGet()?`<button data-act="bioQuitar">Desactivar ${BIO}</button>`:`<button class="pri" data-act="bioActivar">${icFace}Activar ${BIO}</button>`}</div>`:''}
  <div class="msg">${esc(msgs.bio||'')}</div></div>
  <h2>Cambiar contraseña</h2>
@@ -739,14 +739,34 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('submit',e=>{e.preventDefault();enviarSeguro(e.target)});
 
 // ---------- notificaciones (versión local) ----------
-const NOTI_OK=()=>'Notification' in window&&window.isSecureContext;
+// En la app de Android (APK) existe window.VehiXNative: avisos nativos, también con la app cerrada.
+const NAT=()=>typeof window.VehiXNative==='object'&&window.VehiXNative!==null;
+const NOTI_OK=()=>NAT()||('Notification' in window&&window.isSecureContext);
+const notiPerm=()=>{try{return NAT()?VehiXNative.estado():('Notification' in window?Notification.permission:'denied')}catch(e){return 'denied'}};
+window.addEventListener('vehixperm',()=>{const p=notiPerm();msgs.noti=p==='granted'?'Notificaciones activadas.':'Permiso denegado. Actívalo en Ajustes del teléfono → Apps → VehiX → Notificaciones.';render();if(p==='granted'){programarNativo();revisarAlertas(true)}});
+function programarNativo(){
+ if(!NAT()||!S.vehs||!S.cuenta)return;
+ try{
+  const L=[],hoyS=hoy(),varios=S.vehs.length>1;
+  const sumar=(f,d)=>{const x=parseF(f);x.setDate(x.getDate()+Math.round(d));return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())};
+  for(const v of S.vehs){
+   const nom=[v.ficha.marca,v.ficha.modelo].filter(Boolean).join(' '),suf=varios&&nom?' · '+nom:'',pre=varios?v.id+'|':'';
+   const add=(t,st,s,desde)=>L.push({k:pre+t+'|'+st,t:(st==='bad'?'⚠️ ':'🔔 ')+t+suf,s,desde});
+   for(const a of alertasDe(v))if(a.st==='bad'||a.st==='warn')add(a.t,a.st,a.s,hoyS);
+   for(const it of v.items)if(it.cadaMeses>0&&it.ultFecha){const tot=it.cadaMeses*30.44;add(it.nombre,'warn','Se acerca la fecha de cambio.',sumar(it.ultFecha,tot*.8));add(it.nombre,'bad','Ya pasó la fecha de cambio.',sumar(it.ultFecha,tot))}
+   [['soat','SOAT'],['tecno','Revisión técnico-mecánica']].forEach(([k,n])=>{const f=v.ficha[k];if(f){add(n,'warn','Vence el '+fF(f)+'.',sumar(f,-30));add(n,'bad','Venció el '+fF(f)+'.',sumar(f,1))}});
+  }
+  VehiXNative.programar(JSON.stringify(L));
+ }catch(e){}
+}
 async function mostrar(t,body,tag){
+ if(NAT()){try{VehiXNative.notify(String(t),String(body),String(tag))}catch(e){}return}
  const o={body,tag,icon:'icon-192.png',badge:'icon-192.png'};
  try{if('serviceWorker' in navigator){const r=await navigator.serviceWorker.ready;return r.showNotification(t,o)}}catch(e){}
  try{new Notification(t,o)}catch(e){}
 }
 async function revisarAlertas(forzar){
- if(!NOTI_OK()||Notification.permission!=='granted'||!S.moto)return;
+ if(!NOTI_OK()||notiPerm()!=='granted'||!S.moto)return;
  const env=lsGet('motoNotif')||{},d=hoy(),varios=S.vehs.length>1;let n=0;
  for(const v of S.vehs){const nom=[v.ficha.marca,v.ficha.modelo].filter(Boolean).join(' ');
   for(const a of alertasDe(v)){const key=(varios?v.id+'|':'')+a.t+'|'+a.st;if(!forzar&&env[key]===d)continue;env[key]=d;n++;
@@ -756,15 +776,15 @@ async function revisarAlertas(forzar){
 if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-noti]');if(!b)return;
- if(!NOTI_OK()){msgs.noti='Este navegador no permite notificaciones aquí. Abre la app en http://localhost:8000.';return render()}
- if(b.dataset.noti==='activar'){const p=await Notification.requestPermission();msgs.noti=p==='granted'?'Notificaciones activadas.':'Permiso denegado. Actívalo en la configuración del navegador (candado junto a la dirección).';render();if(p==='granted')revisarAlertas(true)}
- if(b.dataset.noti==='probar'){if(Notification.permission!=='granted'){msgs.noti='Primero activa las notificaciones.';return render()}const n=await revisarAlertas(true);if(!n)mostrar('VehiX','Todo al día. Así se verán tus alertas. 🏍️','prueba');msgs.noti='Notificación enviada.';render()}
+ if(!NOTI_OK()){msgs.noti='Este navegador no permite notificaciones aquí. Instala la app desde el enlace o usa la app de Android.';return render()}
+ if(b.dataset.noti==='activar'){if(NAT()){const p=VehiXNative.permitir();if(p==='granted'){msgs.noti='Notificaciones activadas.';programarNativo();render();revisarAlertas(true)}else if(p==='denied'){msgs.noti='Permiso denegado. Actívalo en Ajustes del teléfono → Apps → VehiX → Notificaciones.';render()}return}const p=await Notification.requestPermission();msgs.noti=p==='granted'?'Notificaciones activadas.':'Permiso denegado. Actívalo en la configuración del navegador (candado junto a la dirección).';render();if(p==='granted')revisarAlertas(true)}
+ if(b.dataset.noti==='probar'){if(notiPerm()!=='granted'){msgs.noti='Primero activa las notificaciones.';return render()}const n=await revisarAlertas(true);if(!n)mostrar('VehiX','Todo al día. Así se verán tus alertas. 🏍️','prueba');msgs.noti='Notificación enviada.';render()}
 });
 setInterval(()=>revisarAlertas(false),30*60*1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarAlertas(false)});
 
-if(/[?&]test\b/.test(location.search))window.__moto={calc,alertas,statsT,docEstado,hashPw,cargarPresets,get S(){return S},set S(v){S=v},render};
-iniciar().then(()=>revisarAlertas(false));
+if(/[?&]test\b/.test(location.search))window.__moto={programarNativo,calc,alertas,statsT,docEstado,hashPw,cargarPresets,get S(){return S},set S(v){S=v},render};
+iniciar().then(()=>{programarNativo();revisarAlertas(false)});
 }
 </script>
 </body>

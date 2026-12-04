@@ -862,6 +862,30 @@ def _(b):
     ctx.close()
 
 
+@caso("PWA", "PWA-04", "App Android (puente simulado): pide permiso, notifica y programa avisos con fecha")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = nueva(b)
+    ctx.add_init_script("""
+      window.__nat={estado:'default',llamadas:[],notis:[],lista:null};
+      window.VehiXNative={estado:()=>__nat.estado,
+        permitir:()=>{__nat.llamadas.push('permitir');__nat.estado='granted';return 'granted'},
+        notify:(t,s,k)=>__nat.notis.push(t+' | '+s+' | '+k),
+        programar:j=>{__nat.lista=JSON.parse(j)}};
+    """)
+    registrar(pg); moto(pg, soat=fecha(10), presets=True)
+    lista = pg.evaluate("__nat.lista")
+    check(lista and any(x["t"].endswith("SOAT") and x["desde"] <= fecha(0) for x in lista), "no programó el SOAT")
+    check(any(x["t"].endswith("SOAT") and x["desde"] == fecha(11) for x in lista), "sin aviso de vencido")
+    check(any("Líquido de frenos" in x["t"] and x["desde"] > fecha(0) for x in lista), "sin avisos futuros por tiempo")
+    ir(pg, "cuenta"); pg.click("[data-noti=activar]")
+    pg.wait_for_function("__nat.notis.length>0", timeout=5000)
+    n = pg.evaluate("__nat.notis")
+    check(pg.evaluate("__nat.llamadas") == ["permitir"] and any("SOAT" in x for x in n), n)
+    check("aunque la app esté cerrada" in pg.inner_text("main"), "texto de Android")
+    sin_errores(pg); ctx.close()
+
+
 # =====================================================================
 def main():
     with sync_playwright() as p:

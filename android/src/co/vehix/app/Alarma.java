@@ -1,0 +1,16 @@
+package co.vehix.app;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+
+/** Se activa cada día (y al reiniciar el teléfono) para revisar los avisos pendientes. */
+public class Alarma extends BroadcastReceiver {
+    @Override
+    public void onReceive(Context c, Intent i) {
+        if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) {
+            Avisos.programarRevisionDiaria(c);
+        }
+        Avisos.revisar(c);
+    }
+}

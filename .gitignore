@@ -1,0 +1,5 @@
+*.p12
+*.jks
+*.keystore
+clave-firma.txt
+__pycache__/
