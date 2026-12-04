@@ -575,6 +575,19 @@ def _(b):
     sin_errores(pg); ctx.close()
 
 
+@caso("DAT", "DT-02", "Lujos guardados con el formato anterior (campo n) se muestran completos y se pueden editar")
+def _(b):
+    ctx, pg = listo(b, presets=False)
+    pg.evaluate("()=>{const m=window.__moto;m.S.lujos=[{id:'l1',n:'Maletero Givi',precio:180000,f:'%s',tienda:'Motos La 15',nota:''}];}" % fecha(-1))
+    ir(pg, "lujos"); pg.evaluate("window.__moto.render()")
+    m = pg.inner_text("main")
+    check("Maletero Givi" in m and "$180.000" in m and "Motos La 15" in m, m[:300])
+    pg.click("[data-act='elujo:l1']"); check(pg.input_value("#xNom") == "Maletero Givi", "no carga el nombre al editar")
+    pg.fill("#xPre", "175000"); pg.click("#fLujo button.pri")
+    x = S(pg)["lujos"][0]; check(x["nombre"] == "Maletero Givi" and x["n"] == "Maletero Givi" and x["precio"] == 175000, x)
+    sin_errores(pg); ctx.close()
+
+
 # =====================================================================
 # ALER
 # =====================================================================

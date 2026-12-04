@@ -499,6 +499,7 @@ function render(){
  if(!cargado)return;
  if(!Array.isArray(S.tanq))S.tanq=[];
  if(!Array.isArray(S.lujos))S.lujos=[];
+ S.lujos.forEach(x=>{if(x.nombre==null)x.nombre=x.n??'';if(!x.cat)x.cat='Otro'}); // compatibilidad con lujos guardados con el formato anterior (campo n)
  if(!S.cuenta||!sesion){$('#app').innerHTML=vAuth();return}
  if(!S.moto){$('#app').innerHTML=vSetup();return}
  let tab=location.hash.slice(1);
@@ -644,7 +645,7 @@ async function enviar(fm0){
   modal=null;return save();
  }
  if(f==='fLujo'){
-  const d={nombre:v('#xNom').trim(),precio:+v('#xPre')||0,f:v('#xF'),cat:v('#xCat'),tienda:v('#xTie').trim(),nota:v('#xNo').trim()};
+  const d={n:v('#xNom').trim(),nombre:v('#xNom').trim(),precio:+v('#xPre')||0,f:v('#xF'),cat:v('#xCat'),tienda:v('#xTie').trim(),nota:v('#xNo').trim()};
   if(modal.id)Object.assign(S.lujos.find(x=>x.id===modal.id),d);else S.lujos.push({id:uid(),ts:Date.now(),...d});
   modal=null;return save();
  }
