@@ -97,9 +97,10 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
 .authbox form{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:22px;display:grid;gap:12px}
 .note{font-size:13px;color:var(--mut);text-align:center}
 textarea{min-height:110px;font:13px "JetBrains Mono",monospace}
+@media(max-width:1060px){nav.tabs a{padding:8px 10px}nav.tabs a>span:not(.badge){display:none}}
 @media(max-width:720px){nav.tabs{display:none}
- .bnav{display:grid;grid-template-columns:repeat(6,1fr);position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(5,7,11,.96);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
- .bnav a{flex-direction:column;gap:2px;font-size:10.5px;padding:4px 0;min-height:48px;justify-content:center}
+ .bnav{display:grid;grid-template-columns:repeat(7,1fr);position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(5,7,11,.96);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+ .bnav a{flex-direction:column;gap:2px;font-size:10px;padding:4px 0;min-height:48px;justify-content:center}
  .bnav .badge{position:absolute;top:0;left:calc(50% + 6px)}
  .hist li{grid-template-columns:minmax(0,1fr) auto}.hist li .d{grid-column:1/-1;font-size:13px;color:var(--mut)}
  .g2{grid-template-columns:1fr}}
@@ -113,6 +114,7 @@ textarea{min-height:110px;font:13px "JetBrains Mono",monospace}
  <symbol id="ic-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5L22 14l-8 8-2.3-2.3a4 4 0 0 0-5-5L4 12l2.3-2.3a4 4 0 0 0 5 5"/><path d="M14.7 6.3L12 3.6 9.3 6.3"/></symbol>
  <symbol id="ic-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
  <symbol id="ic-moto" viewBox="0 0 24 24"><circle cx="5" cy="16" r="3.5"/><circle cx="19" cy="16" r="3.5"/><path d="M5 16l4-6h5l3 6M9 10l-1-3H6M14 10l2-3h3"/></symbol>
+ <symbol id="ic-star" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></symbol>
  <symbol id="ic-fuel" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M4 10h11"/><path d="M15 8l3 3v7a1.5 1.5 0 0 0 3 0V9l-3-3"/></symbol>
  <symbol id="ic-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
  <symbol id="ic-doc" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/></symbol>
@@ -164,9 +166,9 @@ const PRESETS=[
  ['Luces, pito y direccionales','Eléctrico',0,1,''],
  ['Mantenimiento general','General',5000,6,'Revisión completa en taller.']
 ];
-const TABS=[['inicio','Inicio','home'],['alertas','Alertas','bell'],['tanqueos','Tanqueos','fuel'],['piezas','Piezas','wrench'],['historial','Historial','list'],['moto','Mi moto','moto']];
+const TABS=[['inicio','Inicio','home'],['alertas','Alertas','bell'],['tanqueos','Tanqueos','fuel'],['piezas','Piezas','wrench'],['lujos','Lujos','star'],['historial','Historial','list'],['moto','Mi moto','moto']];
 
-const vacio=()=>({v:2,ts:0,cuenta:null,moto:null,items:[],hist:[],tanq:[]});
+const vacio=()=>({v:2,ts:0,cuenta:null,moto:null,items:[],hist:[],tanq:[],lujos:[]});
 let S=vacio(),ref=null,modo='local',sesion=false,modal=null,filtro='Todos',msgs={},cargado=false;
 let writing=false,dirty=false,wT=null,remoto=null;
 
@@ -323,6 +325,39 @@ async function bioVerificar(){
 }
 const icFace='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9v1M15 9v1M12 9v4h-1M9 16c1.6 1.2 4.4 1.2 6 0"/></svg>';
 
+// ---------- lujos y accesorios ----------
+const CATL=['Estética','Protección','Comodidad','Iluminación','Tecnología','Sonido','Otro'];
+function vLujos(){
+ const L=[...S.lujos].sort((a,b)=>b.f.localeCompare(a.f)||(b.ts||0)-(a.ts||0));
+ const año=hoy().slice(0,4),mes=hoy().slice(0,7),sum=a=>a.reduce((s,x)=>s+(+x.precio||0),0);
+ const tot=sum(L),tA=sum(L.filter(x=>x.f.startsWith(año))),tM=sum(L.filter(x=>x.f.startsWith(mes)));
+ const may=L.reduce((m,x)=>!m||x.precio>m.precio?x:m,null);
+ const años=[...new Set(L.map(x=>x.f.slice(0,4)))];
+ return `<div class="between"><h1>Lujos</h1><button class="pri" data-act="lujo">+ Agregar lujo</button></div>
+ <p class="mut">Todo lo que le compras a tu moto para que se vea y se sienta mejor, con su precio y fecha.</p>
+ <div class="stats">
+  <div class="stat"><span class="sm mut">Gastado en total</span><b>${cop(tot)}</b></div>
+  <div class="stat"><span class="sm mut">Gastado en ${año}</span><b>${cop(tA)}</b></div>
+  <div class="stat"><span class="sm mut">Este mes</span><b>${cop(tM)}</b></div>
+  <div class="stat"><span class="sm mut">Compras</span><b>${L.length}</b></div>
+ </div>
+ ${may?`<p class="sm mut">Compra más cara: <b class="num">${esc(may.nombre)} · ${cop(may.precio)}</b> (${fF(may.f)})</p>`:''}
+ ${L.length?años.map(y=>{const Y=L.filter(x=>x.f.startsWith(y));return `<div class="between" style="margin-top:22px"><h2 style="margin:0">${y}</h2><span class="num">${cop(sum(Y))}</span></div>
+  <ul class="hist" style="margin-top:10px">${Y.map(x=>`<li><span class="d">${fF(x.f)}</span><span><b>${esc(x.nombre)}</b><br><span class="sm mut">${esc([x.cat,x.tienda,x.nota].filter(Boolean).join(' · '))}</span></span><span class="k">${cop(x.precio)}</span><span class="row" style="gap:4px;flex-wrap:nowrap"><button class="ghost" data-act="elujo:${esc(x.id)}" aria-label="Editar lujo">✎</button><button class="ghost red" data-act="dellujo:${esc(x.id)}" aria-label="Borrar lujo">${msgs.dellujo===x.id?'¿Borrar?':'✕'}</button></span></li>`).join('')}</ul>`}).join('')
+ :'<div class="empty" style="margin-top:16px">Aún no has agregado lujos. Toca “+ Agregar lujo” para registrar tu primera compra.</div>'}`;
+}
+function lujoForm(x){
+ const n=!x;x=x||{nombre:'',precio:'',f:hoy(),cat:'Estética',tienda:'',nota:''};
+ return `<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fLujo"><h2 style="margin:0">${n?'Agregar lujo':'Editar lujo'}</h2>
+ <label>¿Qué compraste?<input id="xNom" required value="${esc(x.nombre)}" placeholder="Ej. Exploradoras LED"></label>
+ <div class="g2"><label>Precio ($)<input id="xPre" type="number" inputmode="numeric" min="1" required value="${esc(x.precio)}" placeholder="Ej. 85000"></label>
+ <label>Fecha de compra<input id="xF" type="date" required max="${hoy()}" value="${esc(x.f)}"></label></div>
+ <div class="g2"><label>Tipo<select id="xCat">${CATL.map(c=>`<option${x.cat===c?' selected':''}>${c}</option>`).join('')}</select></label>
+ <label>Tienda (opcional)<input id="xTie" value="${esc(x.tienda||'')}" placeholder="Ej. Motos La 15"></label></div>
+ <label>Nota (opcional)<input id="xNo" value="${esc(x.nota||'')}" placeholder="Ej. Incluye instalación"></label>
+ <div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`;
+}
+
 // ---------- vistas de acceso ----------
 function vAuth(){
  const reg=!S.cuenta;
@@ -342,7 +377,7 @@ function vAuth(){
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Entrar</button>
    <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
- <p class="note">BikeX v1.5 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ <p class="note">BikeX v1.6 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
  </div></main>${modal?modal.html:''}`;
 }
 function camposMoto(m){
@@ -441,7 +476,7 @@ function vCuenta(){
  <section class="dash"><div><div class="mut sm">Sesión iniciada como</div><h2 style="margin:4px 0 0">${esc(S.cuenta.nombre)}</h2><div class="mut">@${esc(S.cuenta.usuario)}</div></div>
  <p class="sm mut" style="margin:0">${modo==='nube'?'Tus datos están guardados en tu cuenta de Claude: privados y sincronizados entre tu celular y tu computador.':'Tus datos están guardados en este navegador de este computador. Haz respaldos de vez en cuando (abajo).'}</p>
  <p class="sm mut" style="margin:0">La sesión queda abierta en este dispositivo hasta que toques Cerrar sesión.</p>
- <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">BikeX v1.5</span></div></section>
+ <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">BikeX v1.6</span></div></section>
  <h2>Notificaciones</h2>
  <div class="card"><p class="sm mut" style="margin-top:0">${'Notification' in window&&Notification.permission==='granted'?'✅ Activadas. Te avisaré de cambios vencidos o próximos, SOAT y técnico-mecánica (una vez al día por alerta) mientras la app o el navegador estén abiertos.':'Actívalas para recibir avisos de cambios vencidos o próximos, SOAT y técnico-mecánica.'}</p>
  <div class="acts"><button class="pri" data-noti="activar">Activar notificaciones</button><button data-noti="probar">Probar notificación</button></div><div class="msg">${esc(msgs.noti||'')}</div></div>
@@ -455,7 +490,7 @@ function vCuenta(){
  <div class="msg">${esc(msgs.pw||'')}</div><div><button>Cambiar</button></div></form>
  <h2>Respaldo</h2>
  <div class="card"><p class="sm mut" style="margin-top:0">Copia este texto y guárdalo como copia de seguridad. Para restaurar, pégalo y pulsa Restaurar (no cambia tu usuario ni contraseña).</p>
- <textarea id="bk" aria-label="Respaldo">${esc(JSON.stringify({moto:S.moto,items:S.items,hist:S.hist,tanq:S.tanq}))}</textarea>
+ <textarea id="bk" aria-label="Respaldo">${esc(JSON.stringify({moto:S.moto,items:S.items,hist:S.hist,tanq:S.tanq,lujos:S.lujos}))}</textarea>
  <div class="acts"><button data-act="copiar">Copiar</button><button data-act="restaurar">Restaurar</button><button class="ghost" data-act="cargarPre">Agregar piezas que falten de la lista típica</button></div>
  <div class="msg">${esc(msgs.bk||'')}</div></div>`;
 }
@@ -463,14 +498,15 @@ function vCuenta(){
 function render(){
  if(!cargado)return;
  if(!Array.isArray(S.tanq))S.tanq=[];
+ if(!Array.isArray(S.lujos))S.lujos=[];
  if(!S.cuenta||!sesion){$('#app').innerHTML=vAuth();return}
  if(!S.moto){$('#app').innerHTML=vSetup();return}
  let tab=location.hash.slice(1);
  if(![...TABS.map(t=>t[0]),'cuenta'].includes(tab))tab='inicio';
  const L=S.items.map(it=>({it,...calc(it)})).sort((a,b)=>b.p-a.p);
  const A=alertas(),nA=A.filter(a=>a.st!=='info').length;
- const navA=(cls)=>TABS.map(([k,n,i])=>`<a href="#${k}" class="${tab===k?'on':''}" ${tab===k?'aria-current="page"':''}>${ic(i)}<span>${n}</span>${k==='alertas'&&nA?`<span class="badge">${nA}</span>`:''}</a>`).join('');
- const body={tanqueos:vTanq,inicio:()=>vInicio(L,A),alertas:()=>vAlertas(A),piezas:()=>vPiezas(L),historial:vHist,moto:vMoto,cuenta:vCuenta}[tab]();
+ const navA=(cls)=>TABS.map(([k,n,i])=>`<a href="#${k}" class="${tab===k?'on':''}" aria-label="${n}" ${tab===k?'aria-current="page"':''}>${ic(i)}<span>${n}</span>${k==='alertas'&&nA?`<span class="badge">${nA}</span>`:''}</a>`).join('');
+ const body={lujos:vLujos,tanqueos:vTanq,inicio:()=>vInicio(L,A),alertas:()=>vAlertas(A),piezas:()=>vPiezas(L),historial:vHist,moto:vMoto,cuenta:vCuenta}[tab]();
  $('#app').innerHTML=`<header class="top"><div class="topin"><a class="brand" href="#inicio" style="color:inherit;text-decoration:none"><img src="logo-64.png" alt="" width="34" height="34"><span>Bike<span class="x">X</span></span></a>
  <nav class="tabs" aria-label="Secciones">${navA()}</nav>
  <a class="av" href="#cuenta" title="Cuenta" aria-label="Cuenta" style="text-decoration:none">${esc(S.cuenta.nombre.trim().charAt(0).toUpperCase()||'U')}</a></div></header>
@@ -516,6 +552,9 @@ document.addEventListener('click',async e=>{
  if(k==='edit')return abrir(itemForm(byId(id)),'item',id);
  if(k==='done')return abrir(doneForm(byId(id)),'done',id);
  if(k==='moto')return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fMoto"><h2 style="margin:0">Datos de la moto</h2>${camposMoto(S.moto)}<div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`,'moto');
+ if(k==='lujo')return abrir(lujoForm(),'lujo');
+ if(k==='elujo')return abrir(lujoForm(S.lujos.find(x=>x.id===id)),'lujo',id);
+ if(k==='dellujo'){if(msgs.dellujo!==id){msgs.dellujo=id;return render()}S.lujos=S.lujos.filter(x=>x.id!==id);msgs.dellujo='';return save()}
  if(k==='tanq')return abrir(tanqForm(),'tanq');
  if(k==='etanq')return abrir(tanqForm(S.tanq.find(t=>t.id===id)),'tanq',id);
  if(k==='deltq'){if(msgs.deltq!==id){msgs.deltq=id;return render()}S.tanq=S.tanq.filter(t=>t.id!==id);msgs.deltq='';return save()}
@@ -535,7 +574,7 @@ document.addEventListener('click',async e=>{
  if(k==='delh'){if(msgs.delh!==id){msgs.delh=id;return render()}S.hist=S.hist.filter(h=>h.id!==id);msgs.delh='';return save()}
  if(k==='salir'){sesion=false;try{localStorage.removeItem('motoSes')}catch(e){}msgs={};try{history.replaceState(null,'',location.pathname+location.search)}catch(er){}return render()}
  if(k==='copiar'){try{await navigator.clipboard.writeText($('#bk').value);msgs.bk='Copiado.'}catch(er){$('#bk').select();msgs.bk='Selecciona el texto y cópialo manualmente.'}return render()}
- if(k==='restaurar'){try{const N=JSON.parse($('#bk').value);if(!N.moto||!Array.isArray(N.items))throw 0;S.moto=N.moto;S.items=N.items;S.hist=N.hist||[];S.tanq=N.tanq||[];msgs.bk='Respaldo restaurado.';save()}catch(er){msgs.bk='El texto no es un respaldo válido.';render()}return}
+ if(k==='restaurar'){try{const N=JSON.parse($('#bk').value);if(!N.moto||!Array.isArray(N.items))throw 0;S.moto=N.moto;S.items=N.items;S.hist=N.hist||[];S.tanq=N.tanq||S.tanq||[];S.lujos=N.lujos||S.lujos||[];msgs.bk='Respaldo restaurado.';save()}catch(er){msgs.bk='El texto no es un respaldo válido.';render()}return}
  if(k==='cargarPre'){const n=cargarPresets(S.moto.km);msgs.bk=n?`Se agregaron ${n} piezas.`:'Ya tienes todas las piezas de la lista.';return save()}
  if(k==='olvido')return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fOlv"><h2 style="margin:0">Restablecer contraseña</h2>
   <p class="sm mut" style="margin:0">Como esta app solo la abres tú con tu cuenta de Claude, puedes crear una contraseña nueva. Tus datos de la moto no se borran.</p>
@@ -602,6 +641,11 @@ async function enviar(fm0){
   const d={fh:v('#tFh'),km:+v('#tKm')||0,valor:val,gal:+v('#tGal')||0,tipo:v('#tTipo'),lleno:$('#tLl').checked,est:v('#tEst').trim(),nota:v('#tNo').trim()};
   if(modal.id)Object.assign(S.tanq.find(t=>t.id===modal.id),d);else S.tanq.push({id:uid(),...d});
   if(S.moto.km==null||d.km>S.moto.km){S.moto.km=d.km;S.moto.kmFecha=hoy()}
+  modal=null;return save();
+ }
+ if(f==='fLujo'){
+  const d={nombre:v('#xNom').trim(),precio:+v('#xPre')||0,f:v('#xF'),cat:v('#xCat'),tienda:v('#xTie').trim(),nota:v('#xNo').trim()};
+  if(modal.id)Object.assign(S.lujos.find(x=>x.id===modal.id),d);else S.lujos.push({id:uid(),ts:Date.now(),...d});
   modal=null;return save();
  }
  if(f==='fPw'){

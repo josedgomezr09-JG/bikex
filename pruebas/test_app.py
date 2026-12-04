@@ -11,6 +11,8 @@ Estructura (skeleton) por módulos:
   ALER  Alertas y documentos
   RESP  Respaldo y restauración
   SEG   Seguridad (inyección de HTML/XSS)
+  LUJ   Lujos y accesorios: compras, precios, fechas y totales
+  DAT   Conservación de datos al actualizar la app
   UI    Diseño responsive, navegación, tamaños táctiles, errores de consola
   A11Y  Accesibilidad automática (axe-core, WCAG 2.1 AA)
   PWA   App instalable: manifest, íconos, service worker, modo sin conexión, notificaciones
@@ -499,6 +501,81 @@ def _(b):
 
 
 # =====================================================================
+# LUJ
+# =====================================================================
+def lujo(pg, nombre, precio, f, cat="Estética"):
+    ir(pg, "lujos"); pg.click("main [data-act=lujo]")
+    pg.fill("#xNom", nombre); pg.fill("#xPre", str(precio)); pg.fill("#xF", f); pg.select_option("#xCat", cat)
+    pg.click("#fLujo button.pri"); pg.wait_for_selector(".ov", state="detached")
+
+
+@caso("LUJ", "LJ-01", "Agregar lujo exige nombre y precio; guarda precio, fecha y tipo")
+def _(b):
+    ctx, pg = listo(b, presets=False); ir(pg, "lujos")
+    check("Aún no has agregado lujos" in pg.inner_text("main"), "sin estado vacío")
+    pg.click("main [data-act=lujo]"); pg.click("#fLujo button.pri")
+    check(espera_texto(pg, "#fLujo .msg", "Completa “¿Qué compraste?”"), "sin mensaje")
+    pg.fill("#xNom", "Exploradoras LED"); pg.click("#fLujo button.pri")
+    check(espera_texto(pg, "#fLujo .msg", "Precio"), "aceptó sin precio")
+    pg.fill("#xPre", "85000"); pg.select_option("#xCat", "Iluminación"); pg.fill("#xTie", "Motos La 15"); pg.click("#fLujo button.pri")
+    x = S(pg)["lujos"][0]
+    check(x["nombre"] == "Exploradoras LED" and x["precio"] == 85000 and x["f"] == fecha(0) and x["cat"] == "Iluminación" and x["tienda"] == "Motos La 15", x)
+    check("Exploradoras LED" in pg.inner_text("main") and "Iluminación · Motos La 15" in pg.inner_text("main"), "no se muestra")
+    sin_errores(pg); ctx.close()
+
+
+@caso("LUJ", "LJ-02", "Totales: gastado en total, en el año y en el mes; agrupado por año y compra más cara")
+def _(b):
+    ctx, pg = listo(b, presets=False)
+    y = datetime.date.today().year
+    lujo(pg, "Defensas", 120000, fecha(0), "Protección")
+    lujo(pg, "Puños calefactables", 60000, fecha(0), "Comodidad")
+    lujo(pg, "Calcomanías", 25000, f"{y-1}-06-15")
+    t = pg.inner_text(".stats")
+    check("$205.000" in t and "$180.000" in t, t)
+    m = pg.inner_text("main")
+    check(f"\n{y}\n" in "\n"+m.replace("\t","\n") or str(y) in m, "sin año")
+    check(str(y - 1) in m and "$25.000" in m, "sin año anterior")
+    check("Compra más cara: Defensas · $120.000" in m, m[:400])
+    sin_errores(pg); ctx.close()
+
+
+@caso("LUJ", "LJ-03", "Editar y borrar un lujo (borrar pide confirmación)")
+def _(b):
+    ctx, pg = listo(b, presets=False); lujo(pg, "Espejos", 40000, fecha(0))
+    i = S(pg)["lujos"][0]["id"]
+    pg.click(f"[data-act='elujo:{i}']"); pg.fill("#xPre", "45000"); pg.click("#fLujo button.pri")
+    check(S(pg)["lujos"][0]["precio"] == 45000, "no editó")
+    pg.click(f"[data-act='dellujo:{i}']"); check(len(S(pg)["lujos"]) == 1, "borró sin confirmar")
+    pg.click(f"[data-act='dellujo:{i}']"); check(len(S(pg)["lujos"]) == 0, "no borró"); ctx.close()
+
+
+# =====================================================================
+# DAT
+# =====================================================================
+@caso("DAT", "DT-01", "Al actualizar la app no se pierde nada de lo guardado con la versión anterior")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    vieja = {"v": 2, "ts": 1, "cuenta": {"nombre": "Jose", "usuario": "jose", "salt": "s", "hash": "h"},
+             "moto": {"marca": "Bajaj", "modelo": "Boxer", "km": 15000, "kmFecha": fecha(-1), "placa": "ABC12D"},
+             "items": [{"id": "i1", "nombre": "Aceite de motor", "cat": "Motor", "cadaKm": 2000, "cadaMeses": 3, "ultKm": 14000, "ultFecha": fecha(-20), "nota": ""}],
+             "hist": [{"id": "h1", "f": fecha(-20), "km": 14000, "n": "Aceite de motor", "costo": 42000}],
+             "tanq": [{"id": "t1", "fh": fecha(-2) + "T08:00", "km": 14900, "valor": 20000, "gal": 1.3, "lleno": True}]}
+    pg.evaluate("v=>{localStorage.setItem('motoApp2',JSON.stringify(v));localStorage.setItem('motoSes','jose')}", vieja)
+    pg.reload(); pg.wait_for_function("window.__moto!==undefined"); ir(pg, "historial"); pg.reload(); pg.wait_for_selector("main h1"); s = S(pg)
+    check(s["moto"]["modelo"] == "Boxer" and len(s["items"]) == 1 and len(s["hist"]) == 1 and len(s["tanq"]) == 1 and s["lujos"] == [], "perdió datos al cargar")
+    check("$42.000" in pg.inner_text("main"), "historial no visible")
+    lujo(pg, "Maletero", 150000, fecha(0)); pg.reload(); ir(pg, "lujos")
+    s = S(pg)
+    check(len(s["items"]) == 1 and len(s["hist"]) == 1 and len(s["tanq"]) == 1 and len(s["lujos"]) == 1 and s["moto"]["km"] == 15000, "se perdió algo tras guardar")
+    ir(pg, "cuenta"); bk = json.loads(pg.input_value("#bk"))
+    check(len(bk["lujos"]) == 1, "el respaldo no incluye lujos")
+    bk.pop("lujos"); pg.fill("#bk", json.dumps(bk)); pg.click("[data-act=restaurar]")
+    check(len(S(pg)["lujos"]) == 1, "restaurar un respaldo viejo borró los lujos")
+    sin_errores(pg); ctx.close()
+
+
+# =====================================================================
 # ALER
 # =====================================================================
 @caso("ALER", "AL-01", "Al pasar el km del aceite aparece alerta 'Vencido' y el contador en la barra")
@@ -528,11 +605,11 @@ def _(b):
 # =====================================================================
 # RESP
 # =====================================================================
-@caso("RESP", "R-01", "Respaldo incluye moto, piezas, historial y tanqueos; restaurar inválido se rechaza")
+@caso("RESP", "R-01", "Respaldo incluye moto, piezas, historial, tanqueos y lujos; restaurar inválido se rechaza")
 def _(b):
     ctx, pg = listo(b); tanquear(pg, 10000, 20000, 2); ir(pg, "cuenta")
     bk = json.loads(pg.input_value("#bk"))
-    check(set(bk) == {"moto", "items", "hist", "tanq"} and len(bk["tanq"]) == 1 and "cuenta" not in bk, list(bk))
+    check(set(bk) == {"moto", "items", "hist", "tanq", "lujos"} and len(bk["tanq"]) == 1 and "cuenta" not in bk, list(bk))
     pg.fill("#bk", "{no es json"); pg.click("[data-act=restaurar]")
     check("no es un respaldo" in pg.inner_text("main"), "aceptó inválido"); ctx.close()
 
@@ -565,7 +642,7 @@ def _(b):
 # =====================================================================
 # UI
 # =====================================================================
-TABS = ["inicio", "alertas", "tanqueos", "piezas", "historial", "moto", "cuenta"]
+TABS = ["inicio", "alertas", "tanqueos", "piezas", "lujos", "historial", "moto", "cuenta"]
 
 
 @caso("UI", "UI-01", "Sin desbordamiento horizontal a 360 px en todas las pantallas y ventanas")
@@ -591,7 +668,7 @@ def _(b):
 @caso("UI", "UI-03", "Rutas: cada pestaña abre su sección y una dirección inválida vuelve a Inicio")
 def _(b):
     ctx, pg = listo(b, presets=False)
-    esperado = {"inicio": "Hola", "alertas": "Alertas", "tanqueos": "Tanqueos", "piezas": "Piezas", "historial": "Historial", "moto": "Mi moto", "cuenta": "Cuenta"}
+    esperado = {"inicio": "Hola", "alertas": "Alertas", "tanqueos": "Tanqueos", "piezas": "Piezas", "lujos": "Lujos", "historial": "Historial", "moto": "Mi moto", "cuenta": "Cuenta"}
     for t, h in esperado.items():
         ir(pg, t); check(pg.inner_text("main h1").startswith(h), (t, pg.inner_text("main h1")))
     ir(pg, "no-existe"); check(pg.inner_text("main h1").startswith("Hola"), "no volvió"); ctx.close()
