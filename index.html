@@ -406,6 +406,15 @@ function lujoForm(x){
  <div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`;
 }
 
+// ---------- acceso con correo o celular ----------
+const normTel=s=>{let d=String(s||'').replace(/\D/g,'');if(d.length===12&&d.startsWith('57'))d=d.slice(2);return d.length>=7&&d.length<=15?d:''};
+const esCorreo=s=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+const idCuenta=c=>c.correo||c.celular||c.usuario;
+function idCoincide(x){
+ const c=S.cuenta;if(!c)return false;x=String(x||'').trim();const e=x.toLowerCase(),t=normTel(x);
+ return e===c.usuario||(!!c.correo&&e===c.correo)||(!!t&&!!c.celular&&t===c.celular)||(!!t&&/^\d+$/.test(c.usuario)&&t===c.usuario);
+}
+
 // ---------- vistas de acceso ----------
 function vAuth(){
  const reg=!S.cuenta;
@@ -413,19 +422,21 @@ function vAuth(){
  <h1>${reg?'Crea tu cuenta':'Iniciar sesión'}</h1>
  ${reg?`<form novalidate id="fReg" autocomplete="on">
    <label>Tu nombre<input id="rNom" required autocomplete="name"></label>
-   <label>Usuario<input id="rUsu" required autocomplete="username" autocapitalize="none"></label>
+   <label>Correo electrónico<input id="rCor" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="tucorreo@ejemplo.com"></label>
+   <label>Celular<input id="rCel" type="tel" inputmode="tel" autocomplete="tel" placeholder="300 123 4567"></label>
+   <p class="sm mut" style="margin:-4px 0 0">Escribe al menos uno de los dos: con cualquiera podrás iniciar sesión.</p>
    <label>Contraseña (mín. 4 caracteres)<input id="rPw" type="password" required minlength="4" autocomplete="new-password"></label>
    <label>Repite la contraseña<input id="rPw2" type="password" required autocomplete="new-password"></label>
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Crear cuenta</button></form>`
  :`<form novalidate id="fLog" autocomplete="on">
    ${bioOK&&bioGet()?`<button type="button" class="bio" data-act="bioEntrar">${icFace}Entrar con ${BIO}</button><div class="sep"><span>o con tu contraseña</span></div>`:''}
-   <label>Usuario<input id="lUsu" required autocomplete="username" autocapitalize="none" value="${esc(S.cuenta.usuario)}"></label>
+   <label>Correo o celular<input id="lUsu" required autocomplete="username" autocapitalize="none" inputmode="email" value="${esc(idCuenta(S.cuenta))}" placeholder="tucorreo@ejemplo.com o 300 123 4567"></label>
    <label>Contraseña<input id="lPw" type="password" required autocomplete="current-password"></label>
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Entrar</button>
    <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
- <p class="note">VehiX v2.0 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ <p class="note">VehiX v2.1 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
  </div></main>${modal?modal.html:''}`;
 }
 function camposMoto(m){
@@ -532,10 +543,10 @@ function vMoto(){
 }
 function vCuenta(){
  return `<h1>Cuenta</h1>
- <section class="dash"><div><div class="mut sm">Sesión iniciada como</div><h2 style="margin:4px 0 0">${esc(S.cuenta.nombre)}</h2><div class="mut">@${esc(S.cuenta.usuario)}</div></div>
+ <section class="dash"><div><div class="mut sm">Sesión iniciada como</div><h2 style="margin:4px 0 0">${esc(S.cuenta.nombre)}</h2><div class="mut">${esc([S.cuenta.correo,S.cuenta.celular].filter(Boolean).join(' · ')||'@'+S.cuenta.usuario)}</div></div>
  <p class="sm mut" style="margin:0">${modo==='nube'?'Tus datos están guardados en tu cuenta de Claude: privados y sincronizados entre tu celular y tu computador.':'Tus datos están guardados en este navegador de este computador. Haz respaldos de vez en cuando (abajo).'}</p>
  <p class="sm mut" style="margin:0">La sesión queda abierta en este dispositivo hasta que toques Cerrar sesión.</p>
- <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">VehiX v2.0</span></div></section>
+ <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">VehiX v2.1</span></div></section>
  <h2>Notificaciones</h2>
  <div class="card"><p class="sm mut" style="margin-top:0">${notiPerm()==='granted'?(NAT()?'✅ Activadas. Te aviso de cambios vencidos o próximos, SOAT y técnico-mecánica, una vez al día por alerta, aunque la app esté cerrada.':'✅ Activadas. Te avisaré de cambios vencidos o próximos, SOAT y técnico-mecánica (una vez al día por alerta) mientras la app o el navegador estén abiertos.'):'Actívalas para recibir avisos de cambios vencidos o próximos, SOAT y técnico-mecánica.'}</p>
  <div class="acts"><button class="pri" data-noti="activar">Activar notificaciones</button><button data-noti="probar">Probar notificación</button></div><div class="msg">${esc(msgs.noti||'')}</div></div>
@@ -543,6 +554,11 @@ function vCuenta(){
  <div class="card"><p class="sm mut" style="margin-top:0">${!bioOK?(NAT()?'En la app de Android todavía no está disponible. Entra con tu contraseña: la sesión queda abierta hasta que la cierres.':`Aquí no está disponible. Funciona en la app instalada: abre VehiX desde el ícono de tu pantalla de inicio${esIOS?' del iPhone':''}.`):bioGet()?`✅ Activado en este dispositivo. Al abrir VehiX después de cerrar sesión, entra con ${BIO}.`:`Actívalo para entrar sin escribir tu contraseña. Se guarda solo en este dispositivo.`}</p>
  ${bioOK?`<div class="acts">${bioGet()?`<button data-act="bioQuitar">Desactivar ${BIO}</button>`:`<button class="pri" data-act="bioActivar">${icFace}Activar ${BIO}</button>`}</div>`:''}
  <div class="msg">${esc(msgs.bio||'')}</div></div>
+ <h2>Correo y celular</h2>
+ <form novalidate id="fAcc" class="card" style="display:grid;gap:10px"><p class="sm mut" style="margin:0">Con cualquiera de los dos puedes iniciar sesión${S.cuenta.correo||S.cuenta.celular?'':' (además de tu usuario actual)'}.</p>
+ <div class="g2"><label>Correo electrónico<input id="aCor" type="email" inputmode="email" autocomplete="email" autocapitalize="none" value="${esc(S.cuenta.correo||'')}" placeholder="tucorreo@ejemplo.com"></label>
+ <label>Celular<input id="aCel" type="tel" inputmode="tel" autocomplete="tel" value="${esc(S.cuenta.celular||'')}" placeholder="300 123 4567"></label></div>
+ <div class="msg">${esc(msgs.acc||'')}</div><div><button>Guardar</button></div></form>
  <h2>Cambiar contraseña</h2>
  <form novalidate id="fPw" class="card" style="display:grid;gap:10px"><label>Contraseña actual<input id="pA" type="password" required autocomplete="current-password"></label>
  <div class="g2"><label>Nueva contraseña<input id="pN" type="password" required minlength="4" autocomplete="new-password"></label><label>Repítela<input id="pN2" type="password" required autocomplete="new-password"></label></div>
@@ -664,13 +680,17 @@ async function enviar(fm0){
   return;
  }
  if(f==='fReg'){
-  if(v('#rPw')!==v('#rPw2')){msgs.auth='Las contraseñas no coinciden.';return render()}
-  const salt=uid();S.cuenta={nombre:v('#rNom').trim(),usuario:v('#rUsu').trim().toLowerCase(),salt,hash:await hashPw(v('#rPw'),salt)};
+  const cor=v('#rCor').trim().toLowerCase(),celTxt=v('#rCel').trim(),cel=normTel(celTxt);
+  const ponMsg=t=>{const m=fm.querySelector('.msg');if(m){m.textContent=t;m.setAttribute('role','alert')}};
+  if(!cor&&!celTxt){ponMsg('Escribe tu correo o tu celular para poder iniciar sesión.');$('#rCor').classList.add('inv');$('#rCor').focus();return}
+  if(celTxt&&!cel){ponMsg('Revisa “Celular”: escribe solo el número, por ejemplo 300 123 4567.');$('#rCel').classList.add('inv');$('#rCel').focus();return}
+  if(v('#rPw')!==v('#rPw2')){ponMsg('Las contraseñas no coinciden.');return}
+  const salt=uid();S.cuenta={nombre:v('#rNom').trim(),usuario:cor||cel,correo:cor,celular:cel,salt,hash:await hashPw(v('#rPw'),salt)};
   sesion=true;try{localStorage.setItem('motoSes',S.cuenta.usuario)}catch(er){}msgs={};return save();
  }
  if(f==='fLog'){
-  const ok=v('#lUsu').trim().toLowerCase()===S.cuenta.usuario&&await hashPw(v('#lPw'),S.cuenta.salt)===S.cuenta.hash;
-  if(!ok){msgs.auth='Usuario o contraseña incorrectos.';return render()}
+  const ok=idCoincide(v('#lUsu'))&&await hashPw(v('#lPw'),S.cuenta.salt)===S.cuenta.hash;
+  if(!ok){msgs.auth='Correo/celular o contraseña incorrectos.';return render()}
   sesion=true;try{localStorage.setItem('motoSes',S.cuenta.usuario)}catch(er){}msgs={};location.hash='inicio';return render();
  }
  if(f==='fOlv'){
@@ -716,6 +736,14 @@ async function enviar(fm0){
   const d={n:v('#xNom').trim(),nombre:v('#xNom').trim(),precio:+v('#xPre')||0,f:v('#xF'),cat:v('#xCat'),tienda:v('#xTie').trim(),nota:v('#xNo').trim()};
   if(modal.id)Object.assign(S.lujos.find(x=>x.id===modal.id),d);else S.lujos.push({id:uid(),ts:Date.now(),...d});
   modal=null;return save();
+ }
+ if(f==='fAcc'){
+  const cor=v('#aCor').trim().toLowerCase(),celTxt=v('#aCel').trim(),cel=normTel(celTxt);
+  if(celTxt&&!cel){msgs.acc='Revisa “Celular”: escribe solo el número, por ejemplo 300 123 4567.';return render()}
+  if(!cor&&!cel&&(S.cuenta.correo||S.cuenta.celular)&&S.cuenta.usuario===(S.cuenta.correo||S.cuenta.celular)){msgs.acc='Deja al menos tu correo o tu celular para poder iniciar sesión.';return render()}
+  S.cuenta.correo=cor;S.cuenta.celular=cel;msgs.acc='Guardado. Ya puedes iniciar sesión con '+[cor&&'tu correo',cel&&'tu celular'].filter(Boolean).join(' o ')+'.';
+  if(!cor&&!cel)msgs.acc='Guardado. Sigues entrando con tu usuario.';
+  return save();
  }
  if(f==='fPw'){
   if(await hashPw(v('#pA'),S.cuenta.salt)!==S.cuenta.hash){msgs.pw='La contraseña actual no es correcta.';return render()}

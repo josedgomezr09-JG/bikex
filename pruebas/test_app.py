@@ -72,10 +72,13 @@ def ir(pg, hash_=""):
     pg.wait_for_selector("#app h1")
 
 
-def registrar(pg, usu="jose", pw="1234"):
+CORREO = "jose@correo.com"
+
+
+def registrar(pg, usu=CORREO, pw="1234"):
     ir(pg)
     pg.fill("#rNom", "José Gómez")
-    pg.fill("#rUsu", usu)
+    pg.fill("#rCor", usu)
     pg.fill("#rPw", pw)
     pg.fill("#rPw2", pw)
     pg.click("#fReg button.pri")
@@ -240,7 +243,7 @@ def _(b):
 @caso("AUTH", "A-01", "Registro rechaza contraseñas que no coinciden")
 def _(b):
     ctx, pg = nueva(b); ir(pg)
-    pg.fill("#rNom", "José"); pg.fill("#rUsu", "jose"); pg.fill("#rPw", "1234"); pg.fill("#rPw2", "9999")
+    pg.fill("#rNom", "José"); pg.fill("#rCor", "jose@correo.com"); pg.fill("#rPw", "1234"); pg.fill("#rPw2", "9999")
     pg.click("#fReg button.pri")
     check("no coinciden" in pg.inner_text("#fReg .msg"), "sin mensaje"); check(S(pg)["cuenta"] is None, "creó cuenta")
     ctx.close()
@@ -248,9 +251,9 @@ def _(b):
 
 @caso("AUTH", "A-02", "Registro válido guarda usuario y contraseña cifrada (nunca en texto plano)")
 def _(b):
-    ctx, pg = nueva(b); registrar(pg, "Jose", "clave9")
+    ctx, pg = nueva(b); registrar(pg, "Jose@Correo.com", "clave9")
     c = S(pg)["cuenta"]
-    check(c["usuario"] == "jose" and "clave9" not in json.dumps(c) and len(c["hash"]) == 64, c)
+    check(c["usuario"] == "jose@correo.com" and c["correo"] == "jose@correo.com" and "clave9" not in json.dumps(c) and len(c["hash"]) == 64, c)
     ls = pg.evaluate("localStorage.getItem('motoApp2')")
     check("clave9" not in ls, "contraseña en localStorage"); ctx.close()
 
@@ -309,6 +312,54 @@ def autenticador(ctx, pg, verificado=True):
     return cdp, r["authenticatorId"]
 
 
+@caso("AUTH", "A-10", "Registro con celular: entra escribiendo el número con espacios, con +57 o con guiones")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    pg.fill("#rNom", "Ana"); pg.fill("#rCel", "300 123 4567"); pg.fill("#rPw", "1234"); pg.fill("#rPw2", "1234")
+    pg.click("#fReg button.pri"); pg.wait_for_selector("#fSetup")
+    c = S(pg)["cuenta"]; check(c["celular"] == "3001234567" and c["usuario"] == "3001234567" and c["correo"] == "", c)
+    moto(pg, presets=False); ir(pg, "cuenta")
+    for forma in ["+57 300 123 4567", "300-123-4567", "3001234567"]:
+        pg.click("[data-act=salir]"); pg.fill("#lUsu", forma); pg.fill("#lPw", "1234"); pg.click("#fLog button.pri")
+        pg.wait_for_selector("#fOdo"); ir(pg, "cuenta")
+    pg.click("[data-act=salir]"); pg.fill("#lUsu", "3009999999"); pg.fill("#lPw", "1234"); pg.click("#fLog button.pri")
+    check(espera_texto(pg, "#fLog .msg", "incorrectos"), "entró con otro número"); sin_errores(pg); ctx.close()
+
+
+@caso("AUTH", "A-11", "Registro: pide correo o celular, valida el formato, y con ambos se entra con cualquiera")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    pg.fill("#rNom", "Ana"); pg.fill("#rPw", "1234"); pg.fill("#rPw2", "1234"); pg.click("#fReg button.pri")
+    check(espera_texto(pg, "#fReg .msg", "Escribe tu correo o tu celular"), "aceptó sin correo ni celular")
+    pg.fill("#rCor", "ana-sin-arroba"); pg.click("#fReg button.pri")
+    check(espera_texto(pg, "#fReg .msg", "Correo electrónico"), "aceptó correo inválido")
+    pg.fill("#rCor", "Ana@Correo.com"); pg.fill("#rCel", "12"); pg.click("#fReg button.pri")
+    check(espera_texto(pg, "#fReg .msg", "Revisa “Celular”"), "aceptó celular inválido")
+    pg.fill("#rCel", "310 555 0000"); pg.click("#fReg button.pri"); pg.wait_for_selector("#fSetup")
+    moto(pg, presets=False)
+    for ident in ["ana@correo.com", "ANA@CORREO.COM", "3105550000"]:
+        ir(pg, "cuenta"); pg.click("[data-act=salir]"); pg.fill("#lUsu", ident); pg.fill("#lPw", "1234"); pg.click("#fLog button.pri"); pg.wait_for_selector("#fOdo")
+    sin_errores(pg); ctx.close()
+
+
+@caso("AUTH", "A-12", "Cuenta antigua con usuario: sigue entrando con su usuario y puede agregar correo y celular")
+def _(b):
+    ctx, pg = nueva(b); ir(pg)
+    pg.evaluate("()=>{const m=window.__moto;return m.hashPw('1234','sal')}")
+    h = pg.evaluate("window.__moto.hashPw('1234','sal')")
+    vieja = {"v": 3, "ts": 9, "cuenta": {"nombre": "Jose", "usuario": "jose", "salt": "sal", "hash": h},
+             "vehs": [{"id": "v1", "ficha": {"tipo": "moto", "marca": "Bajaj", "modelo": "Boxer", "km": 1000}, "items": [], "hist": [], "tanq": [], "lujos": []}], "act": "v1"}
+    pg.evaluate("v=>{localStorage.setItem('motoApp2',JSON.stringify(v));localStorage.removeItem('motoSes')}", vieja)
+    pg.reload(); pg.wait_for_selector("#fLog")
+    check(pg.input_value("#lUsu") == "jose", "no sugiere el usuario")
+    pg.fill("#lPw", "1234"); pg.click("#fLog button.pri"); pg.wait_for_selector("#fOdo")
+    ir(pg, "cuenta"); pg.fill("#aCor", "jose@correo.com"); pg.fill("#aCel", "320 111 2233"); pg.click("#fAcc button")
+    check(espera_texto(pg, "#fAcc .msg", "Ya puedes iniciar sesión con tu correo o tu celular"), pg.inner_text("#fAcc .msg"))
+    for ident in ["jose", "jose@correo.com", "3201112233"]:
+        ir(pg, "cuenta"); pg.click("[data-act=salir]"); pg.fill("#lUsu", ident); pg.fill("#lPw", "1234"); pg.click("#fLog button.pri"); pg.wait_for_selector("#fOdo")
+    sin_errores(pg); ctx.close()
+
+
 @caso("AUTH", "A-07", "Face ID: se activa en Cuenta, la sesión se cierra y se vuelve a entrar sin contraseña")
 def _(b):
     if not PWA: raise Fallo("OMITIDA: Face ID solo funciona en la app instalada, no dentro de Claude")
@@ -319,7 +370,7 @@ def _(b):
     check(len(cdp.send("WebAuthn.getCredentials", {"authenticatorId": aid})["credentials"]) == 1, "no creó la llave")
     pg.click("[data-act=salir]"); pg.wait_for_selector("[data-act=bioEntrar]")
     pg.click("[data-act=bioEntrar]"); pg.wait_for_selector("#fOdo")
-    check(pg.evaluate("localStorage.getItem('motoSes')") == "jose", "no guardó la sesión")
+    check(pg.evaluate("localStorage.getItem('motoSes')") == CORREO, "no guardó la sesión")
     sin_errores(pg); ctx.close()
 
 
@@ -719,7 +770,7 @@ def _(b):
     ctx, pg = listo(b); ir(pg, "cuenta")
     bk = json.loads(pg.input_value("#bk")); bk["vehs"][0]["ficha"]["modelo"] = "NKD 125"; bk["vehs"][0]["items"] = bk["vehs"][0]["items"][:3]
     pg.fill("#bk", json.dumps(bk)); pg.click("[data-act=restaurar]")
-    s = S(pg); check(s["moto"]["modelo"] == "NKD 125" and len(s["items"]) == 3 and s["cuenta"]["usuario"] == "jose", "no restauró")
+    s = S(pg); check(s["moto"]["modelo"] == "NKD 125" and len(s["items"]) == 3 and s["cuenta"]["usuario"] == CORREO, "no restauró")
     ctx.close()
 
 
