@@ -1,0 +1,4 @@
+project_id = "vehix"
+
+[functions.webhook-mp]
+verify_jwt = false

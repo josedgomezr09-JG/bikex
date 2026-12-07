@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -21,6 +22,8 @@ public class MainActivity extends Activity {
         + "<a href='" + URL + "'>Reintentar</a></div></body></html>";
 
     private WebView web;
+    private ValueCallback<Uri[]> elegir;
+    static final int FOTO = 7;
 
     @Override
     protected void onCreate(Bundle estado) {
@@ -38,7 +41,16 @@ public class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " VehiXAndroid/1");
 
         web.addJavascriptInterface(new Puente(this), "VehiXNative");
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (elegir != null) elegir.onReceiveValue(null);
+                elegir = cb;
+                try { startActivityForResult(Intent.createChooser(p.createIntent(), "Foto de la factura"), FOTO); }
+                catch (Exception e) { elegir = null; return false; }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
@@ -73,6 +85,15 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (web.canGoBack()) web.goBack();
         else super.onBackPressed();
+    }
+
+    @Override
+    protected void onActivityResult(int codigo, int resultado, Intent datos) {
+        super.onActivityResult(codigo, resultado, datos);
+        if (codigo == FOTO && elegir != null) {
+            elegir.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultado, datos));
+            elegir = null;
+        }
     }
 
     @Override

@@ -1,6 +1,6 @@
 // Service worker: funciona sin internet y abre la app al tocar una notificación
-const CACHE = 'vehix-v6';
-const ARCHIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './logo.png', './logo-64.png'];
+const CACHE = 'vehix-v7';
+const ARCHIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './logo.png', './logo-64.png', './config.js', './nube.js', './terminos.html', './privacidad.html'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)));

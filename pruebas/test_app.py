@@ -55,9 +55,15 @@ def check(cond, msg):
 
 
 # ---------- utilidades ----------
+_NM = os.environ.get("NODE_LIBS", "/tmp/npmjs/node_modules")
+LIBS = {"jspdf.umd.min.js": _NM + "/jspdf/dist/jspdf.umd.min.js", "jspdf.plugin.autotable.min.js": _NM + "/jspdf-autotable/dist/jspdf.plugin.autotable.min.js"}
+FOTO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "factura-prueba.png")
+
+
 def nueva(b, w=390, h=844):
     ctx = b.new_context(viewport={"width": w, "height": h})
     ctx.route("**/fonts.{googleapis,gstatic}.com/**", lambda r: r.abort())
+    ctx.route("https://cdnjs.cloudflare.com/**", lambda r: r.fulfill(path=LIBS[r.request.url.rsplit("/", 1)[1]], content_type="application/javascript") if r.request.url.rsplit("/", 1)[1] in LIBS else r.abort())
     ctx.set_default_timeout(8000)
     pg = ctx.new_page()
     pg._errs = []
@@ -936,12 +942,108 @@ def _(b):
     check("aunque la app esté cerrada" in pg.inner_text("main"), "texto de Android")
     sin_errores(pg); ctx.close()
 
+# =====================================================================
+# PRO
+# =====================================================================
+def activar_prueba(pg):
+    ir(pg, "pro"); pg.click("[data-act=prueba]"); pg.wait_for_function("window.__moto.S.cuenta.pruebaUsada===true")
+
+
+@caso("PRO", "PRO-01", "Sin Pro: resumen, PDF y fotos bloqueados con enlace a VehiX Pro; precios y aviso de pagos")
+def _(b):
+    ctx, pg = listo(b, presets=False); ir(pg, "historial")
+    check(pg.locator(".lock").count() == 1 and "Desbloquear con VehiX Pro" in pg.inner_text("main"), "sin candado")
+    ir(pg, "moto"); pg.click("[data-act=pdf]"); pg.wait_for_function("location.hash==='#pro'"); espera_texto(pg, "main h1", "VehiX Pro")
+    t = pg.inner_text("main"); check("$4.900" in t and "$39.900" in t and "Ahorra 32%" in t and "Probar 7 días gratis" in t, t[:500])
+    pg.click("[data-act='suscribir:anio']"); check(espera_texto(pg, "main .msg", "muy pronto"), "sin aviso de pagos")
+    ir(pg, "tanqueos"); pg.click("main [data-act=tanq]")
+    check(pg.locator("#tFoto").count() == 0 and pg.locator(".dlg a[href='#pro']").count() == 1, "foto sin bloquear")
+    sin_errores(pg); ctx.close()
+
+
+@caso("PRO", "PRO-02", "Prueba gratis de 7 días: se activa una sola vez, desbloquea y vence sola")
+def _(b):
+    ctx, pg = listo(b, presets=False); activar_prueba(pg)
+    c = S(pg)["cuenta"]; check(c["pruebaHasta"] == fecha(7), c)
+    check(pg.locator("[data-act=prueba]").count() == 0 and "Prueba gratis activa" in pg.inner_text("main"), "no muestra estado")
+    ir(pg, "historial"); check(pg.locator(".lock").count() == 0 and "Costo por km" in pg.inner_text("main"), "no desbloqueó")
+    ir(pg, "cuenta"); check("Prueba gratis hasta el" in pg.inner_text("main"), "cuenta sin estado Pro")
+    pg.evaluate("()=>{const s=window.__moto.S;s.cuenta.pruebaHasta='2020-01-01';window.__moto.render()}")
+    ir(pg, "historial"); check(pg.locator(".lock").count() == 1, "no venció")
+    ir(pg, "pro"); check(pg.locator("[data-act=prueba]").count() == 0, "dejó repetir la prueba")
+    sin_errores(pg); ctx.close()
+
+
+@caso("PRO", "PRO-03", "Resumen de gastos: totales del año por tipo, gráfica de 6 meses y costo por km")
+def _(b):
+    ctx, pg = listo(b, presets=False); activar_prueba(pg)
+    tanquear(pg, 10000, 20000, 2, fh=fecha(-3) + "T08:00"); tanquear(pg, 10200, 30000, 3, fh=fecha(-1) + "T08:00")
+    lujo(pg, "Exploradoras LED", 85000, fecha(-1))
+    ir(pg, "historial"); t = pg.inner_text("main")
+    check("$135.000" in t and "Combustible" in t and "$50.000" in t and "$85.000" in t, t[:700])
+    check("$250" in t, "costo por km (50.000/200 km) no aparece")
+    check(pg.locator(".bars .bcol").count() == 6, "gráfica sin 6 meses"); sin_errores(pg); ctx.close()
+
+
+@caso("PRO", "PRO-04", "Foto de factura: se comprime, se guarda en el teléfono, se ve y se borra con el registro")
+def _(b):
+    ctx, pg = listo(b, presets=False); activar_prueba(pg)
+    ir(pg, "tanqueos"); pg.click("main [data-act=tanq]"); pg.fill("#tVal", "20000"); pg.set_input_files("#tFoto", FOTO)
+    pg.click("#fTanq button.pri"); pg.wait_for_selector(".ov", state="detached")
+    t = S(pg)["tanq"][0]; check(t.get("foto", "").startswith("f"), t)
+    pg.click(f"[data-act='foto:{t['foto']}']"); pg.wait_for_selector(".dlg img[alt='Foto de la factura']")
+    src = pg.get_attribute(".dlg img", "src"); check(src.startswith("data:image/jpeg"), src[:40])
+    pg.click("[data-act=cerrar]")
+    pg.click(f"[data-act='deltq:{t['id']}']"); pg.click(f"[data-act='deltq:{t['id']}']"); time.sleep(.4)
+    quedo = pg.evaluate("id=>new Promise(ok=>{const r=indexedDB.open('vehix-fotos');r.onsuccess=()=>{const g=r.result.transaction('fotos').objectStore('fotos').get(id);g.onsuccess=()=>ok(!!g.result)}})", t["foto"])
+    check(not quedo, "la foto quedó guardada"); sin_errores(pg); ctx.close()
+
+
+@caso("PRO", "PRO-05", "Historial en PDF con datos del vehículo, mantenimientos, piezas y gastos")
+def _(b):
+    ctx, pg = listo(b, presets=True); activar_prueba(pg); tanquear(pg, 10000, 20000, 2)
+    ir(pg, "moto"); pg.click("[data-act=pdf]"); pg.wait_for_function("window.__vehixPDF", timeout=15000)
+    info = pg.evaluate("async()=>{const p=window.__vehixPDF;const t=new TextDecoder('latin1').decode(await p.blob.arrayBuffer());return {n:p.nombre,size:p.blob.size,head:t.slice(0,5),pages:(t.match(/\\/Type \\/Page[^s]/g)||[]).length}}")
+    check(info["head"] == "%PDF-" and info["size"] > 4000 and info["n"].startswith("Historial-VehiX-") and info["pages"] >= 1, info)
+    check(espera_texto(pg, "main .msg", "Listo: Historial-VehiX-"), "sin mensaje de listo")
+    sin_errores(pg); ctx.close()
+
+
+
+FAKE_SB = """window.__sb={otp:null,inv:null,ups:[]};window.supabase={createClient:()=>{let ses=null;const q=t=>({select:()=>({eq:()=>({maybeSingle:async()=>t==='suscripciones'?(ses?{data:{estado:'authorized',plan:'anio',pro_hasta:'2099-01-31'}}:{data:null}):{data:null}})}),upsert:async r=>{__sb.ups.push(r);return {}}});
+ return {auth:{getSession:async()=>({data:{session:ses}}),onAuthStateChange(){},signInWithOtp:async a=>{__sb.otp=a.email;return {}},
+  verifyOtp:async a=>a.token==='123456'?(ses={user:{id:'u1',email:a.email}},{data:{session:ses}}):{error:{message:'x'}},signOut:async()=>{ses=null}},
+  from:q,functions:{invoke:async(n,o)=>{__sb.inv=[n,o.body];return {data:{init_point:location.origin+'/?pagado'}}}}}}};"""
+
+
+@caso("PRO", "PRO-06", "Nube (Supabase simulado): código al correo, pago abre Mercado Pago y el estado Pro llega del servidor")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = nueva(b)
+    ctx.route("**/config.js", lambda r: r.fulfill(body="window.VEHIX_CFG={supabaseUrl:'https://x.supabase.co',supabaseAnonKey:'k'}", content_type="application/javascript"))
+    ctx.route("https://cdn.jsdelivr.net/**", lambda r: r.fulfill(body=FAKE_SB, content_type="application/javascript"))
+    registrar(pg); moto(pg, presets=False); ir(pg, "pro")
+    pg.wait_for_selector("#nbCorreo"); check(pg.input_value("#nbCorreo") == CORREO, "no propone el correo")
+    pg.click("[data-act='suscribir:mes']"); check(espera_texto(pg, "main", "Primero conecta tu correo"), "dejó pagar sin cuenta")
+    pg.click("[data-act='nube:enviar']"); pg.wait_for_selector("#nbCod")
+    check(pg.evaluate("__sb.otp") == CORREO, "no envió el código")
+    pg.fill("#nbCod", "000000"); pg.click("[data-act='nube:verificar']"); check(espera_texto(pg, "main", "Código incorrecto"), "aceptó código malo")
+    pg.fill("#nbCod", "123456"); pg.click("[data-act='nube:verificar']"); check(espera_texto(pg, "main", "Conectado como " + CORREO), "no conectó")
+    check(espera_texto(pg, "main", "Eres Pro hasta el"), "no tomó el estado Pro del servidor")
+    check(S(pg)["cuenta"]["proHasta"] == "2099-01-31", "proHasta")
+    ir(pg, "tanqueos"); tanquear(pg, 10000, 20000, 2)
+    pg.wait_for_function("__sb.ups.length>0", timeout=8000); check("vehs" in pg.evaluate("__sb.ups[0].datos"), "copia sin vehículos")
+    ir(pg, "pro"); pg.wait_for_selector("[data-act='suscribir:anio']")
+    with pg.expect_navigation(): pg.click("[data-act='suscribir:anio']")
+    check("pagado" in pg.url and pg.evaluate("1") == 1, pg.url)
+    ctx.close()
 
 # =====================================================================
 def main():
     with sync_playwright() as p:
         b = p.chromium.launch()
-        for fn in CASOS:
+        solo = os.environ.get("SOLO")
+        for fn in [f for f in CASOS if not solo or f._meta[0] in solo.split(",")]:
             mod, cid, desc = fn._meta; t0 = time.time()
             try:
                 fn(b); est, det = "PASA", ""

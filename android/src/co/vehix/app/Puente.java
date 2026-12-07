@@ -45,4 +45,26 @@ public class Puente {
     public void programar(String listaJson) {
         Avisos.prefs(act).edit().putString("lista", listaJson).apply();
     }
+
+    /** Comparte un archivo creado por la app (por ejemplo el historial en PDF). */
+    @JavascriptInterface
+    public void compartirArchivo(String base64, String nombre, String mime) {
+        try {
+            String limpio = nombre.replaceAll("[^0-9A-Za-z._-]", "-");
+            java.io.File dir = new java.io.File(act.getCacheDir(), "compartir");
+            dir.mkdirs();
+            java.io.File f = new java.io.File(dir, limpio);
+            java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+            o.write(android.util.Base64.decode(base64, android.util.Base64.DEFAULT));
+            o.close();
+            android.net.Uri u = android.net.Uri.parse("content://" + Archivos.AUTORIDAD + "/" + limpio);
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
+            i.setType(mime);
+            i.putExtra(android.content.Intent.EXTRA_STREAM, u);
+            i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            android.content.Intent c = android.content.Intent.createChooser(i, "Guardar o enviar " + limpio);
+            c.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            act.startActivity(c);
+        } catch (Exception e) { }
+    }
 }

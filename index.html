@@ -91,6 +91,17 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
 .vsel{display:flex;align-items:center;gap:8px;max-width:46vw;min-height:44px;border-radius:99px;padding:0 14px;background:var(--pan2);font-size:14px}.vsel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vlist{display:grid;gap:10px}.vit{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:12px 14px;text-align:left;width:100%;min-height:64px}.vit.on{border-color:var(--acc2)}.vit .i{width:28px;height:28px;color:var(--acc2)}
 @media(max-width:600px){.brand>span{display:none}}
+.blue{color:var(--acc2)}.tag.pro{background:linear-gradient(90deg,#1769ff,#009efd);color:#fff;font-size:11px;letter-spacing:.04em;vertical-align:middle}
+.bars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;height:190px;align-items:end;padding:22px 0 26px}
+.bcol{position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.bstack{width:72%;min-height:3px;display:flex;flex-direction:column;border-radius:6px 6px 2px 2px;overflow:hidden}.bstack i{display:block;min-height:2px}
+.bl{position:absolute;bottom:-24px;font-size:13px;color:var(--mut)}.bv{font:600 12px "JetBrains Mono",monospace;color:var(--mut);margin-bottom:4px;white-space:nowrap}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.blur{filter:blur(7px);pointer-events:none;user-select:none;max-height:240px;overflow:hidden}
+.lock{border-color:var(--acc2);margin-top:-110px;position:relative;background:rgba(13,19,32,.96)}
+.planes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.plan{display:grid;gap:4px;justify-items:center;align-content:center;min-height:132px;padding:14px;border-radius:16px;background:var(--pan);border:1.5px solid var(--line);color:var(--ink)}
+.plan b{font:600 24px "JetBrains Mono",monospace}.plan.on{border-color:var(--acc2);box-shadow:0 0 24px rgba(0,158,253,.18)}
 .inv{border-color:var(--bad)!important;box-shadow:0 0 0 2px rgba(255,77,77,.35)}.dash .msg:empty{display:none}
 .empty{border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mut)}
 .auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(90% 60% at 50% 0%,#0b2a5c 0%,transparent 70%)}
@@ -125,6 +136,7 @@ textarea{min-height:110px;font:13px "JetBrains Mono",monospace}
  <symbol id="ic-gauge" viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></symbol>
 </svg>
 <div id="app"><main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128"><h1>VehiX</h1><p class="note" id="boot">Cargando tus datos…</p></div></main></div>
+<script src="config.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -241,7 +253,7 @@ async function flush(){
  writing=false;
  if(dirty){dirty=false;flush()}
 }
-function save(){if(S.moto&&S.moto.km!=null)S.items.forEach(i=>{if(i.ultKm==null)i.ultKm=S.moto.km});S.ts=Date.now();lsSet('motoApp2',datos());clearTimeout(wT);wT=setTimeout(flush,500);render();try{programarNativo()}catch(e){}}
+function save(){if(S.moto&&S.moto.km!=null)S.items.forEach(i=>{if(i.ultKm==null)i.ultKm=S.moto.km});S.ts=Date.now();lsSet('motoApp2',datos());clearTimeout(wT);wT=setTimeout(flush,500);render();try{programarNativo()}catch(e){}try{window.dispatchEvent(new Event('vehix:guardado'))}catch(e){}}
 function aviso(t){msgs.global=t;render()}
 
 async function hashPw(pw,salt){
@@ -327,7 +339,7 @@ function vTanq(){
  </div>
  ${!st.prom&&st.n?'<p class="sm mut">El consumo aparece cuando registres dos tanqueos con tanque lleno.</p>':''}
  <h2>Registro</h2>
- ${T.length?`<ul class="hist">${T.map(t=>`<li><span class="d">${fFH(t.fh)}</span><span><b>${cop(t.valor)}</b>${t.gal?` · ${n1(t.gal)} gal`:''}${t.gal&&t.valor?` · ${cop(t.valor/t.gal)}/gal`:''}<br><span class="sm mut">${esc([t.tipo,t.lleno?'Tanque lleno':'Parcial',t.est,t.nota].filter(Boolean).join(' · '))}${st.cons[t.id]?` · <b style="color:var(--ok)">${n1(st.cons[t.id])} km/gal</b>`:''}</span></span><span class="k">${nK(t.km)} km</span><span class="row" style="gap:4px;flex-wrap:nowrap"><button class="ghost" data-act="etanq:${esc(t.id)}" aria-label="Editar tanqueo">✎</button><button class="ghost red" data-act="deltq:${esc(t.id)}" aria-label="Borrar tanqueo">${msgs.deltq===t.id?'¿Borrar?':'✕'}</button></span></li>`).join('')}</ul>`:'<div class="empty">Aún no hay tanqueos. Registra el primero con “⛽ Registrar tanqueo”.</div>'}`;
+ ${T.length?`<ul class="hist">${T.map(t=>`<li><span class="d">${fFH(t.fh)}</span><span><b>${cop(t.valor)}</b>${t.gal?` · ${n1(t.gal)} gal`:''}${t.gal&&t.valor?` · ${cop(t.valor/t.gal)}/gal`:''}<br><span class="sm mut">${esc([t.tipo,t.lleno?'Tanque lleno':'Parcial',t.est,t.nota].filter(Boolean).join(' · '))}${st.cons[t.id]?` · <b style="color:var(--ok)">${n1(st.cons[t.id])} km/gal</b>`:''}</span></span><span class="k">${nK(t.km)} km</span><span class="row" style="gap:4px;flex-wrap:nowrap">${btnFoto(t.foto)}<button class="ghost" data-act="etanq:${esc(t.id)}" aria-label="Editar tanqueo">✎</button><button class="ghost red" data-act="deltq:${esc(t.id)}" aria-label="Borrar tanqueo">${msgs.deltq===t.id?'¿Borrar?':'✕'}</button></span></li>`).join('')}</ul>`:'<div class="empty">Aún no hay tanqueos. Registra el primero con “⛽ Registrar tanqueo”.</div>'}`;
 }
 function tanqForm(t){
  const n=!t;t=t||{fh:ahora(),km:S.moto.km??'',valor:'',gal:'',tipo:'Corriente',lleno:true,est:'',nota:''};
@@ -340,6 +352,7 @@ function tanqForm(t){
  <label>Estación (opcional)<input id="tEst" value="${esc(t.est)}" placeholder="Ej. Terpel Av. La Marina"></label></div>
  <label class="row" style="display:flex"><input type="checkbox" id="tLl" ${t.lleno?'checked':''} style="width:22px;min-height:22px"> <span>Tanque lleno (necesario para calcular el consumo)</span></label>
  <label>Nota (opcional)<input id="tNo" value="${esc(t.nota)}"></label>
+ ${campoFoto('tFoto',t.foto)}
  <div class="msg" id="tMsg"></div>
  <div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`;
 }
@@ -391,7 +404,7 @@ function vLujos(){
  </div>
  ${may?`<p class="sm mut">Compra más cara: <b class="num">${esc(may.nombre)} · ${cop(may.precio)}</b> (${fF(may.f)})</p>`:''}
  ${L.length?años.map(y=>{const Y=L.filter(x=>x.f.startsWith(y));return `<div class="between" style="margin-top:22px"><h2 style="margin:0">${y}</h2><span class="num">${cop(sum(Y))}</span></div>
-  <ul class="hist" style="margin-top:10px">${Y.map(x=>`<li><span class="d">${fF(x.f)}</span><span><b>${esc(x.nombre)}</b><br><span class="sm mut">${esc([x.cat,x.tienda,x.nota].filter(Boolean).join(' · '))}</span></span><span class="k">${cop(x.precio)}</span><span class="row" style="gap:4px;flex-wrap:nowrap"><button class="ghost" data-act="elujo:${esc(x.id)}" aria-label="Editar lujo">✎</button><button class="ghost red" data-act="dellujo:${esc(x.id)}" aria-label="Borrar lujo">${msgs.dellujo===x.id?'¿Borrar?':'✕'}</button></span></li>`).join('')}</ul>`}).join('')
+  <ul class="hist" style="margin-top:10px">${Y.map(x=>`<li><span class="d">${fF(x.f)}</span><span><b>${esc(x.nombre)}</b><br><span class="sm mut">${esc([x.cat,x.tienda,x.nota].filter(Boolean).join(' · '))}</span></span><span class="k">${cop(x.precio)}</span><span class="row" style="gap:4px;flex-wrap:nowrap">${btnFoto(x.foto)}<button class="ghost" data-act="elujo:${esc(x.id)}" aria-label="Editar lujo">✎</button><button class="ghost red" data-act="dellujo:${esc(x.id)}" aria-label="Borrar lujo">${msgs.dellujo===x.id?'¿Borrar?':'✕'}</button></span></li>`).join('')}</ul>`}).join('')
  :'<div class="empty" style="margin-top:16px">Aún no has agregado lujos. Toca “+ Agregar lujo” para registrar tu primera compra.</div>'}`;
 }
 function lujoForm(x){
@@ -403,6 +416,7 @@ function lujoForm(x){
  <div class="g2"><label>Tipo<select id="xCat">${CATL.map(c=>`<option${x.cat===c?' selected':''}>${c}</option>`).join('')}</select></label>
  <label>Tienda (opcional)<input id="xTie" value="${esc(x.tienda||'')}" placeholder="Ej. Motos La 15"></label></div>
  <label>Nota (opcional)<input id="xNo" value="${esc(x.nota||'')}" placeholder="Ej. Incluye instalación"></label>
+ ${campoFoto('xFoto',x.foto)}
  <div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`;
 }
 
@@ -413,6 +427,96 @@ const idCuenta=c=>c.correo||c.celular||c.usuario;
 function idCoincide(x){
  const c=S.cuenta;if(!c)return false;x=String(x||'').trim();const e=x.toLowerCase(),t=normTel(x);
  return e===c.usuario||(!!c.correo&&e===c.correo)||(!!t&&!!c.celular&&t===c.celular)||(!!t&&/^\d+$/.test(c.usuario)&&t===c.usuario);
+}
+
+// ---------- VehiX Pro ----------
+const PRO={mes:4900,anio:39900,prueba:7};
+const CFG=window.VEHIX_CFG||{};
+function proInfo(){const c=S.cuenta||{},d=hoy();if(c.proHasta&&c.proHasta>=d)return {tipo:'pro',hasta:c.proHasta};if(c.pruebaHasta&&c.pruebaHasta>=d)return {tipo:'prueba',hasta:c.pruebaHasta};return null}
+const esPro=()=>!!proInfo();
+const sumarDias=(f,d)=>{const x=parseF(f);x.setDate(x.getDate()+d);return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())};
+function setPro(hasta,plan,estado){const c=S.cuenta;if(c.proHasta===hasta&&c.proPlan===plan&&c.proEstado===estado)return;c.proHasta=hasta;c.proPlan=plan||'';c.proEstado=estado||'';save()}
+window.vehixApp={render:()=>render(),datos:()=>datos(),proInfo:()=>proInfo(),correo:()=>(S&&S.cuenta&&S.cuenta.correo)||'',setPro,restaurar(N){if(!N||!Array.isArray(N.vehs)||!N.vehs.length)throw new Error('respaldo inválido');S.vehs=N.vehs;S.act=N.act;normalizar();save()}};
+const proTag='<span class="tag pro">PRO</span>';
+const candado=(t,s)=>`<div class="card lock"><div class="row" style="gap:12px;flex-wrap:nowrap"><span style="font-size:28px" aria-hidden="true">🔒</span><div><b>${t}</b> ${proTag}<div class="sm mut">${s}</div></div></div><div class="acts"><a class="pill" href="#pro" style="border-color:var(--acc2)">Desbloquear con VehiX Pro</a></div></div>`;
+// Fotos de facturas: comprimidas y guardadas en IndexedDB de este teléfono
+let _idb=null;
+function idb(){return _idb||(_idb=new Promise((ok,no)=>{try{const r=indexedDB.open('vehix-fotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('fotos');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}))}
+async function fotoPut(id,data){const db=await idb();return new Promise((ok,no)=>{const tx=db.transaction('fotos','readwrite');tx.objectStore('fotos').put(data,id);tx.oncomplete=()=>ok();tx.onerror=()=>no(tx.error)})}
+async function fotoGet(id){const db=await idb();return new Promise((ok,no)=>{const r=db.transaction('fotos').objectStore('fotos').get(id);r.onsuccess=()=>ok(r.result||null);r.onerror=()=>no(r.error)})}
+async function fotoDel(id){if(!id)return;try{const db=await idb();db.transaction('fotos','readwrite').objectStore('fotos').delete(id)}catch(e){}}
+function comprimir(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.72))};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('no se pudo leer la imagen'))};im.src=u})}
+async function fotoDeInput(sel,actual){const inp=$(sel);if(!inp||!inp.files||!inp.files[0])return actual||'';try{const id='f'+uid();await fotoPut(id,await comprimir(inp.files[0]));if(actual)fotoDel(actual);return id}catch(e){msgs.global='No se pudo guardar la foto de la factura ('+(e&&e.message||e)+').';return actual||''}}
+const campoFoto=(id,actual)=>esPro()?`<label>Foto de la factura (opcional)${actual?' · ya tiene una, elige otra para cambiarla':''}<input id="${id}" type="file" accept="image/*"></label>`:`<a class="pill" href="#pro" style="justify-self:start">🧾 Foto de la factura ${proTag}</a>`;
+const btnFoto=f=>f?`<button class="ghost" data-act="foto:${esc(f)}" aria-label="Ver factura">🧾</button>`:'';
+// Resumen de gastos
+const MESC=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const COLG={mant:'#1769ff',comb:'#f2c230',lujos:'#3ecf74'},NOMG={mant:'Mantenimiento',comb:'Combustible',lujos:'Lujos'};
+function datosGastos(){
+ const m={},add=(f,c,v)=>{if(!f||!(+v))return;const k=f.slice(0,7);(m[k]=m[k]||{mant:0,comb:0,lujos:0})[c]+=+v};
+ S.hist.forEach(x=>add(x.f,'mant',x.costo));S.tanq.forEach(x=>add((x.fh||'').slice(0,10),'comb',x.valor));S.lujos.forEach(x=>add(x.f,'lujos',x.precio));
+ const d=parseF(hoy()),meses=[];for(let i=5;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);meses.push(x.getFullYear()+'-'+pad(x.getMonth()+1))}
+ const año=hoy().slice(0,4),tA={mant:0,comb:0,lujos:0},tT={mant:0,comb:0,lujos:0};
+ Object.entries(m).forEach(([k,v])=>{for(const c in v){tT[c]+=v[c];if(k.startsWith(año))tA[c]+=v[c]}});
+ const kms=[...S.hist.map(x=>+x.km),...S.tanq.map(x=>+x.km)].filter(x=>x>0),ini=kms.length?Math.min(...kms):null;
+ const rec=ini!=null&&S.moto.km!=null?S.moto.km-ini:0;
+ return {m,meses,tA,tT,rec,cxkm:rec>0?(tT.mant+tT.comb)/rec:0};
+}
+function vResumen(){
+ const g=datosGastos(),año=hoy().slice(0,4),tot=x=>x.mant+x.comb+x.lujos,cero={mant:0,comb:0,lujos:0};
+ const vals=g.meses.map(k=>g.m[k]||cero),mx=Math.max(1,...vals.map(tot)),prom=vals.reduce((a,v)=>a+tot(v),0)/6;
+ const body=`<div class="stats"><div class="stat"><span class="sm mut">Total ${año}</span><b>${cop(tot(g.tA))}</b></div>
+  <div class="stat"><span class="sm mut">Promedio mensual</span><b>${cop(prom)}</b></div>
+  <div class="stat"><span class="sm mut">Costo por km</span><b>${g.cxkm?cop(g.cxkm):'—'}</b></div></div>
+ <div class="card" style="margin-top:12px"><div class="bars" role="img" aria-label="Gastos de los últimos 6 meses">${vals.map((v,i)=>`<div class="bcol"><span class="bv">${tot(v)?cop(tot(v)/1000).replace('$','$')+'k':''}</span><div class="bstack" style="height:${Math.max(1.5,Math.round(tot(v)/mx*78))}%">${['lujos','comb','mant'].map(c=>v[c]?`<i style="flex:${v[c]};background:${COLG[c]}"></i>`:'').join('')}</div><span class="bl">${MESC[+g.meses[i].slice(5)-1]}</span></div>`).join('')}</div>
+ <div class="row sm" style="margin-top:12px;gap:14px">${Object.keys(COLG).map(c=>`<span><i class="dot" style="background:${COLG[c]}"></i>${NOMG[c]} ${año}: <b class="num">${cop(g.tA[c])}</b></span>`).join('')}</div></div>
+ <p class="sm mut">El costo por km suma mantenimiento y combustible, y lo divide entre los km recorridos desde tu primer registro.</p>`;
+ return `<div class="between" style="margin-top:18px"><h2 style="margin:0">Resumen de gastos</h2>${proTag}</div>`+(esPro()?body:`<div class="blur" aria-hidden="true">${body}</div>${candado('Resumen de gastos','Gráfica por mes, costo por kilómetro y totales por tipo de gasto.')}`);
+}
+// Historial en PDF
+function cargarJS(src){return new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`)&&window.jspdf)return ok();const s=document.createElement('script');s.src=src;s.onload=()=>ok();s.onerror=()=>no(new Error('se necesita internet la primera vez'));document.head.appendChild(s)})}
+const aDataURL=b=>new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b)});
+async function generarPDF(){
+ await cargarJS('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+ await cargarJS('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+ const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'letter'}),m=S.moto,W=doc.internal.pageSize.getWidth(),Hh=doc.internal.pageSize.getHeight();
+ const nom=[m.marca,m.modelo].filter(Boolean).join(' '),azul=[23,105,255];
+ doc.setFillColor(5,7,11);doc.rect(0,0,W,92,'F');
+ try{doc.addImage(await fetch('logo-64.png').then(r=>r.blob()).then(aDataURL),'PNG',40,19,54,54)}catch(e){}
+ doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text('Historial de mantenimiento',108,46);
+ doc.setFont('helvetica','normal');doc.setFontSize(10.5);doc.setTextColor(170,190,220);doc.text(`${nom}${m.placa?' · Placa '+m.placa:''} · Generado con VehiX el ${fF(hoy())}`,108,67);
+ const titulo=(t,y)=>{doc.setTextColor(20,24,32);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(t,40,y)};
+ const tabla=(y,o)=>doc.autoTable({startY:y+8,margin:{left:40,right:40},styles:{fontSize:9,cellPadding:4},headStyles:{fillColor:azul},...o});
+ titulo('Datos del vehículo',122);
+ tabla(122,{theme:'plain',columnStyles:{0:{fontStyle:'bold',cellWidth:150}},body:[['Tipo',tipoDe(m).n],['Marca y modelo',nom||'—'],['Año',m.anio||'—'],['Placa',m.placa||'—'],['Cilindraje',m.cc?m.cc+' cc':'—'],['Kilometraje actual',m.km==null?'—':nK(m.km)+' km'],['SOAT vence',m.soat?fF(m.soat):'—'],['Técnico-mecánica vence',m.tecno?fF(m.tecno):'—']]});
+ let y=doc.lastAutoTable.finalY+26;titulo('Mantenimientos realizados',y);
+ tabla(y,{head:[['Fecha','Km','Servicio','Detalle','Costo']],body:S.hist.length?S.hist.map(x=>[fF(x.f),nK(x.km),x.n,x.det||'',x.costo?cop(x.costo):'']):[['—','','Sin registros todavía','','']],columnStyles:{1:{halign:'right'},4:{halign:'right'}}});
+ y=doc.lastAutoTable.finalY+26;titulo('Estado de las piezas',y);
+ const L=S.items.map(it=>({it,...calc(it)})).sort((a,b)=>b.p-a.p);
+ tabla(y,{head:[['Pieza','Último cambio','Se cambia cada','Estado']],body:L.length?L.map(({it,st})=>[it.nombre,(it.ultKm==null?'—':nK(it.ultKm)+' km')+' · '+fF(it.ultFecha),[it.cadaKm?nK(it.cadaKm)+' km':'',it.cadaMeses?it.cadaMeses+' meses':''].filter(Boolean).join(' o '),LBL[st]]):[['Sin piezas registradas','','','']]});
+ const g=datosGastos();y=doc.lastAutoTable.finalY+26;titulo('Resumen de gastos registrados',y);
+ tabla(y,{head:[['Tipo de gasto','Total']],body:[['Mantenimiento',cop(g.tT.mant)],['Combustible',cop(g.tT.comb)],['Lujos y accesorios',cop(g.tT.lujos)],['Costo por km (mantenimiento + combustible)',g.cxkm?cop(g.cxkm):'—']],columnStyles:{1:{halign:'right'}}});
+ const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(130);doc.text(`VehiX · ${nom} · página ${i} de ${n}`,40,Hh-20)}
+ return {doc,nombre:`Historial-VehiX-${(nom||'vehiculo').replace(/[^0-9A-Za-zÁÉÍÓÚáéíóúÑñ]+/g,'-')}.pdf`};
+}
+async function entregarArchivo(blob,nombre){
+ if(window.VehiXNative&&VehiXNative.compartirArchivo){VehiXNative.compartirArchivo(String(await aDataURL(blob)).split(',')[1],nombre,blob.type);return 'nativo'}
+ try{const f=new File([blob],nombre,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:nombre});return 'compartido'}}catch(e){if(e&&e.name==='AbortError')return 'cancelado'}
+ const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return 'descargado';
+}
+// Pantalla VehiX Pro
+function vPro(){
+ const p=proInfo(),c=S.cuenta||{};
+ const ben=[['☁️','Copia en la nube','Tus datos seguros con tu correo; los recuperas en cualquier teléfono.',!CFG.supabaseUrl],['📊','Resumen de gastos','Gráfica por mes, costo por km y totales por tipo de gasto.'],['📄','Historial en PDF','Todo el mantenimiento de tu vehículo en un PDF para venderlo mejor.'],['🧾','Fotos de facturas','Guarda la foto de cada factura junto a su registro.']];
+ return `<section class="dash" style="text-align:center;justify-items:center"><img src="logo.png" alt="" width="96" height="96" style="border-radius:22px"><h1>VehiX <span class="blue">Pro</span></h1><p class="mut" style="margin:0">Todo lo de VehiX, más herramientas para cuidar tu vehículo y tu bolsillo.</p>
+ ${p?`<span class="tag ok" style="font-size:15px;padding:6px 14px">${p.tipo==='pro'?'✅ Eres Pro hasta el '+fF(p.hasta):'✅ Prueba gratis activa hasta el '+fF(p.hasta)}</span>`:''}</section>
+ <div class="vlist" style="margin-top:16px">${ben.map(([i,t,s,pr])=>`<div class="vit" style="cursor:default"><span style="font-size:26px" aria-hidden="true">${i}</span><span><b>${t}</b>${pr?' <span class="tag info">Muy pronto</span>':''}<br><span class="sm mut">${s}</span></span><span></span></div>`).join('')}</div>
+ <div class="planes"><button class="plan" data-act="suscribir:mes"><span class="sm mut">Mensual</span><b>${cop(PRO.mes)}</b><span class="sm mut">al mes</span></button>
+ <button class="plan on" data-act="suscribir:anio"><span class="tag ok">Ahorra 32%</span><span class="sm mut">Anual</span><b>${cop(PRO.anio)}</b><span class="sm mut">al año · ${cop(PRO.anio/12)} al mes</span></button></div>
+ ${!c.pruebaUsada&&!p?`<button class="pri" style="width:100%;margin-top:12px" data-act="prueba">Probar 7 días gratis</button>`:''}
+ <div class="msg" style="margin-top:10px">${esc(msgs.pro||'')}</div>
+ ${window.vehixNube?`<h2>Copia en la nube</h2>${vehixNube.html()}`:''}
+ <p class="sm mut" style="text-align:center">Pago seguro con Mercado Pago. Cancela cuando quieras. Al suscribirte aceptas los <a href="terminos.html">Términos</a> y la <a href="privacidad.html">Política de privacidad</a>.</p>`;
 }
 
 // ---------- vistas de acceso ----------
@@ -428,7 +532,7 @@ function vAuth(){
    <label>Contraseña (mín. 4 caracteres)<input id="rPw" type="password" required minlength="4" autocomplete="new-password"></label>
    <label>Repite la contraseña<input id="rPw2" type="password" required autocomplete="new-password"></label>
    <div class="msg">${esc(msgs.auth||'')}</div>
-   <button class="pri">Crear cuenta</button></form>`
+   <button class="pri">Crear cuenta</button><p class="sm mut" style="margin:0">Al crear tu cuenta aceptas los <a href="terminos.html" target="_blank" rel="noopener">Términos</a> y autorizas el tratamiento de tus datos según la <a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>.</p></form>`
  :`<form novalidate id="fLog" autocomplete="on">
    ${bioOK&&bioGet()?`<button type="button" class="bio" data-act="bioEntrar">${icFace}Entrar con ${BIO}</button><div class="sep"><span>o con tu contraseña</span></div>`:''}
    <label>Correo o celular<input id="lUsu" required autocomplete="username" autocapitalize="none" inputmode="email" value="${esc(idCuenta(S.cuenta))}" placeholder="tucorreo@ejemplo.com o 300 123 4567"></label>
@@ -436,7 +540,7 @@ function vAuth(){
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Entrar</button>
    <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
- <p class="note">VehiX v2.1 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ <p class="note">VehiX v2.2 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
  </div></main>${modal?modal.html:''}`;
 }
 function camposMoto(m){
@@ -518,9 +622,11 @@ function vPiezas(L){
 function vHist(){
  const H=S.hist,año=String(new Date().getFullYear());
  const tot=H.reduce((a,h)=>a+(+h.costo||0),0),totA=H.filter(h=>h.f.startsWith(año)).reduce((a,h)=>a+(+h.costo||0),0);
- return `<h1>Historial</h1><p class="mut">Todos los cambios y servicios registrados.</p>
+ return `<h1>Historial</h1><p class="mut">Todos los cambios, servicios y gastos registrados.</p>
+ ${vResumen()}
+ <h2>Mantenimiento</h2>
  <div class="stats"><div class="stat"><span class="sm mut">Registros</span><b>${H.length}</b></div><div class="stat"><span class="sm mut">Gastado en ${año}</span><b>${cop(totA)}</b></div><div class="stat"><span class="sm mut">Gastado en total</span><b>${cop(tot)}</b></div></div>
- <div style="margin-top:16px">${H.length?`<ul class="hist">${H.map(h=>`<li><span class="d">${fF(h.f)}</span><span>${esc(h.n)}${h.det?`<br><span class="sm mut">${esc(h.det)}</span>`:''}</span><span class="k">${nK(h.km)} km${h.costo?`<br>${cop(h.costo)}`:''}</span><button class="ghost red" data-act="delh:${esc(h.id)}" aria-label="Borrar registro">${msgs.delh===h.id?'¿Borrar?':'✕'}</button></li>`).join('')}</ul>`:'<div class="empty">Cuando registres un cambio aparecerá aquí.</div>'}</div>`;
+ <div style="margin-top:16px">${H.length?`<ul class="hist">${H.map(h=>`<li><span class="d">${fF(h.f)}</span><span>${esc(h.n)}${h.det?`<br><span class="sm mut">${esc(h.det)}</span>`:''}</span><span class="k">${nK(h.km)} km${h.costo?`<br>${cop(h.costo)}`:''}</span><span class="row" style="gap:4px;flex-wrap:nowrap">${btnFoto(h.foto)}<button class="ghost red" data-act="delh:${esc(h.id)}" aria-label="Borrar registro">${msgs.delh===h.id?'¿Borrar?':'✕'}</button></span></li>`).join('')}</ul>`:'<div class="empty">Cuando registres un cambio aparecerá aquí.</div>'}</div>`;
 }
 function vehItem(v){
  const f=v.ficha,t=tipoDe(f),n=alertasDe(v).filter(a=>a.st==='bad'||a.st==='warn').length;
@@ -538,6 +644,9 @@ function vMoto(){
  <h2>Documentos</h2>
  <div class="ficha"><div><span>SOAT</span><b>${fF(m.soat)}</b> ${e1?`<span class="tag ${e1.st}" style="display:inline-block;margin-top:6px">${e1.d<0?'Vencido':e1.st==='warn'?'Vence pronto':'Vigente'}</span>`:''}</div>
  <div><span>Técnico-mecánica</span><b>${fF(m.tecno)}</b> ${e2?`<span class="tag ${e2.st}" style="display:inline-block;margin-top:6px">${e2.d<0?'Vencida':e2.st==='warn'?'Vence pronto':'Vigente'}</span>`:''}</div></div>
+ <div class="between" style="margin-top:30px"><h2 style="margin:0">Historial para vender</h2>${proTag}</div>
+ <div class="card" style="margin-top:12px"><p class="sm mut" style="margin-top:0">Un PDF con los datos del vehículo, todos los mantenimientos, el estado de las piezas y los gastos. Muestra que tu vehículo está bien cuidado.</p>
+ <div class="acts"><button class="pri" data-act="pdf">📄 Descargar historial en PDF</button></div><div class="msg">${esc(msgs.pdf||'')}</div></div>
  <h2>Tus vehículos</h2><p class="sm mut" style="margin-top:-6px">Cada vehículo tiene sus propias piezas, alertas, tanqueos, historial y lujos.</p>${vehsHtml()}
  ${S.vehs.length>1?`<div class="acts" style="margin-top:22px"><button class="ghost red" data-act="delveh">${msgs.delveh?'¿Seguro? Se borra este vehículo y todo su registro. Toca otra vez':'Eliminar este vehículo'}</button></div>`:''}`;
 }
@@ -546,7 +655,8 @@ function vCuenta(){
  <section class="dash"><div><div class="mut sm">Sesión iniciada como</div><h2 style="margin:4px 0 0">${esc(S.cuenta.nombre)}</h2><div class="mut">${esc([S.cuenta.correo,S.cuenta.celular].filter(Boolean).join(' · ')||'@'+S.cuenta.usuario)}</div></div>
  <p class="sm mut" style="margin:0">${modo==='nube'?'Tus datos están guardados en tu cuenta de Claude: privados y sincronizados entre tu celular y tu computador.':'Tus datos están guardados en este navegador de este computador. Haz respaldos de vez en cuando (abajo).'}</p>
  <p class="sm mut" style="margin:0">La sesión queda abierta en este dispositivo hasta que toques Cerrar sesión.</p>
- <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">VehiX v2.1</span></div></section>
+ <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">VehiX v2.2 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></span></div></section>
+ <a class="card" href="#pro" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;border-color:var(--acc2);margin-top:16px"><span style="font-size:28px" aria-hidden="true">⭐</span><span><b>VehiX Pro</b> ${proTag}<br><span class="sm mut">${proInfo()?(proInfo().tipo==='pro'?'Activo hasta el ':'Prueba gratis hasta el ')+fF(proInfo().hasta):'Nube, gráficas de gastos, historial en PDF y fotos de facturas'}</span></span></a>
  <h2>Notificaciones</h2>
  <div class="card"><p class="sm mut" style="margin-top:0">${notiPerm()==='granted'?(NAT()?'✅ Activadas. Te aviso de cambios vencidos o próximos, SOAT y técnico-mecánica, una vez al día por alerta, aunque la app esté cerrada.':'✅ Activadas. Te avisaré de cambios vencidos o próximos, SOAT y técnico-mecánica (una vez al día por alerta) mientras la app o el navegador estén abiertos.'):'Actívalas para recibir avisos de cambios vencidos o próximos, SOAT y técnico-mecánica.'}</p>
  <div class="acts"><button class="pri" data-noti="activar">Activar notificaciones</button><button data-noti="probar">Probar notificación</button></div><div class="msg">${esc(msgs.noti||'')}</div></div>
@@ -579,11 +689,11 @@ function render(){
  if(!S.moto){$('#app').innerHTML=vSetup();return}
  const oa=S.vehs.filter(v=>v.id!==S.act).some(v=>alertasDe(v).some(a=>a.st==='bad'));
  let tab=location.hash.slice(1);
- if(![...TABS.map(t=>t[0]),'cuenta'].includes(tab))tab='inicio';
+ if(![...TABS.map(t=>t[0]),'cuenta','pro'].includes(tab))tab='inicio';
  const L=S.items.map(it=>({it,...calc(it)})).sort((a,b)=>b.p-a.p);
  const A=alertas(),nA=A.filter(a=>a.st!=='info').length;
  const navA=(cls)=>TABS.map(([k,n,i])=>`<a href="#${k}" class="${tab===k?'on':''}" aria-label="${n}" ${tab===k?'aria-current="page"':''}>${ic(i)}<span>${n}</span>${k==='alertas'&&(nA||oa)?`<span class="badge">${nA||'!'}</span>`:''}</a>`).join('');
- const body={lujos:vLujos,tanqueos:vTanq,inicio:()=>vInicio(L,A),alertas:()=>vAlertas(A),piezas:()=>vPiezas(L),historial:vHist,moto:vMoto,cuenta:vCuenta}[tab]();
+ const body={pro:vPro,lujos:vLujos,tanqueos:vTanq,inicio:()=>vInicio(L,A),alertas:()=>vAlertas(A),piezas:()=>vPiezas(L),historial:vHist,moto:vMoto,cuenta:vCuenta}[tab]();
  $('#app').innerHTML=`<header class="top"><div class="topin"><a class="brand" href="#inicio" aria-label="VehiX, ir al inicio" style="color:inherit;text-decoration:none"><img src="logo-64.png" alt="" width="34" height="34"><span>Vehi<span class="x">X</span></span></a>
  <button class="vsel" data-act="vehs" aria-label="Cambiar de vehículo">${ic(tipoDe(S.moto).ic)}<span>${esc(S.moto.modelo||tipoDe(S.moto).n)}</span>▾</button>
  <nav class="tabs" aria-label="Secciones">${navA()}</nav>
@@ -612,6 +722,7 @@ function doneForm(it){
  <label>Fecha<input id="dF" type="date" required value="${hoy()}" max="${hoy()}"></label></div>
  <label>Costo (opcional, en pesos)<input id="dCo" type="number" inputmode="numeric" min="0" placeholder="Ej. 45000"></label>
  <label>Detalle (opcional)<input id="dNo" placeholder="Ej. Motul 20W-50, taller El Primo"></label>
+ ${campoFoto('dFoto','')}
  <div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`;
 }
 const abrir=(html,k,id)=>{modal={html,k,id};render()};
@@ -632,10 +743,10 @@ document.addEventListener('click',async e=>{
  if(k==='moto')return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fMoto"><h2 style="margin:0">Datos del vehículo</h2>${camposMoto(S.moto)}<div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`,'moto');
  if(k==='lujo')return abrir(lujoForm(),'lujo');
  if(k==='elujo')return abrir(lujoForm(S.lujos.find(x=>x.id===id)),'lujo',id);
- if(k==='dellujo'){if(msgs.dellujo!==id){msgs.dellujo=id;return render()}S.lujos=S.lujos.filter(x=>x.id!==id);msgs.dellujo='';return save()}
+ if(k==='dellujo'){if(msgs.dellujo!==id){msgs.dellujo=id;return render()}fotoDel((S.lujos.find(x=>x.id===id)||{}).foto);S.lujos=S.lujos.filter(x=>x.id!==id);msgs.dellujo='';return save()}
  if(k==='tanq')return abrir(tanqForm(),'tanq');
  if(k==='etanq')return abrir(tanqForm(S.tanq.find(t=>t.id===id)),'tanq',id);
- if(k==='deltq'){if(msgs.deltq!==id){msgs.deltq=id;return render()}S.tanq=S.tanq.filter(t=>t.id!==id);msgs.deltq='';return save()}
+ if(k==='deltq'){if(msgs.deltq!==id){msgs.deltq=id;return render()}fotoDel((S.tanq.find(t=>t.id===id)||{}).foto);S.tanq=S.tanq.filter(t=>t.id!==id);msgs.deltq='';return save()}
  if(k==='bioEntrar'){
   try{await bioVerificar();sesion=true;try{localStorage.setItem('motoSes',S.cuenta.usuario)}catch(er){}msgs={};location.hash='inicio';return render()}
   catch(er){msgs.auth=er&&er.name==='NotAllowedError'?`No se pudo verificar con ${BIO}. Intenta otra vez o entra con tu contraseña.`:`No se pudo usar ${BIO}: ${er&&er.message||er}`;return render()}
@@ -650,10 +761,21 @@ document.addEventListener('click',async e=>{
  if(k==='usar'){const [vid,dest]=id.split(':');sync();S.act=vid;enlazar();modal=null;filtro='Todos';msgs={};if(dest)location.hash=dest;return save()}
  if(k==='addveh')return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fVeh"><h2 style="margin:0">Agregar vehículo</h2>${camposMoto()}<label class="row" style="display:flex"><input type="checkbox" id="sPre" checked style="width:22px;min-height:22px"> <span>Cargar la lista de mantenimiento para este tipo de vehículo</span></label><div class="acts"><button class="pri">Guardar vehículo</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`,'veh');
  if(k==='delveh'){if(S.vehs.length<2)return;if(!msgs.delveh){msgs.delveh=1;return render()}S.vehs=S.vehs.filter(v=>v.id!==S.act);S.act=S.vehs[0].id;enlazar();msgs.delveh=0;location.hash='inicio';return save()}
+ if(k==='pdf'){
+  if(!esPro()){location.hash='pro';return}
+  msgs.pdf='Generando el PDF…';render();
+  try{const {doc,nombre}=await generarPDF();const blob=doc.output('blob');window.__vehixPDF={nombre,blob};const r=await entregarArchivo(blob,nombre);msgs.pdf=r==='cancelado'?'':'Listo: '+nombre}
+  catch(er){msgs.pdf='No se pudo generar el PDF: '+(er&&er.message||er)+'.'}
+  return render();
+ }
+ if(k==='foto'){const d=await fotoGet(id).catch(()=>null);return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Factura"><div class="dlg"><h2 style="margin:0">Factura</h2>${d?`<img src="${esc(d)}" alt="Foto de la factura" style="width:100%;border-radius:12px">`:'<p class="mut">La foto no está en este teléfono.</p>'}<div class="acts"><button class="ghost" data-act="cerrar">Cerrar</button></div></div></div>`,'foto')}
+ if(k==='nube'){if(window.vehixNube)await vehixNube.accion(id);return}
+ if(k==='prueba'){if(S.cuenta.pruebaUsada)return;S.cuenta.pruebaHasta=sumarDias(hoy(),PRO.prueba);S.cuenta.pruebaUsada=true;msgs.pro='¡Listo! Tienes VehiX Pro gratis hasta el '+fF(S.cuenta.pruebaHasta)+'.';return save()}
+ if(k==='suscribir'){if(CFG.supabaseUrl&&typeof window.vehixIniciarPago==='function')return window.vehixIniciarPago(id);msgs.pro='Los pagos con Mercado Pago se activan muy pronto. Mientras tanto puedes usar la prueba gratis de 7 días.';return render()}
  if(k==='cerrar')return cerrar();
  if(k==='cerrarAviso'){msgs.global='';return render()}
  if(k==='delit'){if(!msgs.delit){msgs.delit=1;modal.html=itemForm(byId(modal.id));return render()}S.items=S.items.filter(x=>x.id!==modal.id);modal=null;msgs.delit=0;return save()}
- if(k==='delh'){if(msgs.delh!==id){msgs.delh=id;return render()}S.hist=S.hist.filter(h=>h.id!==id);msgs.delh='';return save()}
+ if(k==='delh'){if(msgs.delh!==id){msgs.delh=id;return render()}fotoDel((S.hist.find(h=>h.id===id)||{}).foto);S.hist=S.hist.filter(h=>h.id!==id);msgs.delh='';return save()}
  if(k==='salir'){sesion=false;try{localStorage.removeItem('motoSes')}catch(e){}msgs={};try{history.replaceState(null,'',location.pathname+location.search)}catch(er){}return render()}
  if(k==='copiar'){try{await navigator.clipboard.writeText($('#bk').value);msgs.bk='Copiado.'}catch(er){$('#bk').select();msgs.bk='Selecciona el texto y cópialo manualmente.'}return render()}
  if(k==='restaurar'){try{const N=JSON.parse($('#bk').value);if(Array.isArray(N.vehs)&&N.vehs.length){S.vehs=N.vehs;S.act=N.act;normalizar();msgs.bk='Respaldo restaurado.';return save()}if(!N.moto||!Array.isArray(N.items))throw 0;N.moto.tipo=N.moto.tipo||S.moto.tipo||'moto';S.moto=N.moto;S.items=N.items;S.hist=N.hist||[];S.tanq=N.tanq||S.tanq||[];S.lujos=N.lujos||S.lujos||[];msgs.bk='Respaldo restaurado.';save()}catch(er){msgs.bk='El texto no es un respaldo válido.';render()}return}
@@ -664,7 +786,7 @@ document.addEventListener('click',async e=>{
   <label>Escribe RESTABLECER para confirmar<input id="oC" required autocapitalize="characters"></label>
   <div class="msg" id="oMsg"></div><div class="acts"><button class="pri">Restablecer</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`,'olv');
 });
-window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render()});
+window.addEventListener('hashchange',()=>{window.scrollTo(0,0);modal=null;render()});
 
 async function enviar(fm0){
  const f=fm0.id,v=s=>$(s).value;
@@ -722,19 +844,22 @@ async function enviar(fm0){
  if(f==='fDone'){
   const it=byId(modal.id),km=+v('#dKm')||0,fe=v('#dF');
   it.ultKm=km;it.ultFecha=fe;if(S.moto.km==null||km>S.moto.km){S.moto.km=km;S.moto.kmFecha=hoy()}
-  S.hist.unshift({id:uid(),f:fe,km,n:it.nombre,itemId:it.id,costo:+v('#dCo')||0,det:v('#dNo').trim()});
+  const foto=await fotoDeInput('#dFoto','');
+  S.hist.unshift({id:uid(),f:fe,km,n:it.nombre,itemId:it.id,costo:+v('#dCo')||0,det:v('#dNo').trim(),foto});
   S.hist.sort((a,b)=>b.f.localeCompare(a.f)||b.km-a.km);modal=null;return save();
  }
  if(f==='fTanq'){
   const val=+v('#tVal')||0;if(!val){$('#tMsg').textContent='Escribe cuánto pagaste.';return}
   const d={fh:v('#tFh'),km:+v('#tKm')||0,valor:val,gal:+v('#tGal')||0,tipo:v('#tTipo'),lleno:$('#tLl').checked,est:v('#tEst').trim(),nota:v('#tNo').trim()};
-  if(modal.id)Object.assign(S.tanq.find(t=>t.id===modal.id),d);else S.tanq.push({id:uid(),...d});
+  const prevT=modal.id?S.tanq.find(t=>t.id===modal.id):null;d.foto=await fotoDeInput('#tFoto',prevT&&prevT.foto);
+  if(prevT)Object.assign(prevT,d);else S.tanq.push({id:uid(),...d});
   if(S.moto.km==null||d.km>S.moto.km){S.moto.km=d.km;S.moto.kmFecha=hoy()}
   modal=null;return save();
  }
  if(f==='fLujo'){
   const d={n:v('#xNom').trim(),nombre:v('#xNom').trim(),precio:+v('#xPre')||0,f:v('#xF'),cat:v('#xCat'),tienda:v('#xTie').trim(),nota:v('#xNo').trim()};
-  if(modal.id)Object.assign(S.lujos.find(x=>x.id===modal.id),d);else S.lujos.push({id:uid(),ts:Date.now(),...d});
+  const prevL=modal.id?S.lujos.find(x=>x.id===modal.id):null;d.foto=await fotoDeInput('#xFoto',prevL&&prevL.foto);
+  if(prevL)Object.assign(prevL,d);else S.lujos.push({id:uid(),ts:Date.now(),...d});
   modal=null;return save();
  }
  if(f==='fAcc'){
@@ -815,5 +940,6 @@ if(/[?&]test\b/.test(location.search))window.__moto={programarNativo,calc,alerta
 iniciar().then(()=>{programarNativo();revisarAlertas(false)});
 }
 </script>
+<script src="nube.js"></script>
 </body>
 </html>

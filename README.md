@@ -64,3 +64,11 @@ python -m playwright install chromium
 python -m http.server 8765          (en la carpeta VehiX)
 python pruebas/test_app.py http://localhost:8765/
 ```
+
+## VehiX Pro (v2.2)
+
+- Funciones Pro: resumen de gastos con gráfica y costo por km, historial en PDF, fotos de facturas, copia en la nube.
+- Prueba gratis de 7 días. Precio: $4.900/mes o $39.900/año con Mercado Pago.
+- `config.js`: vacío = pagos apagados. Para activarlos sigue `servidor/GUIA-ACTIVAR-PAGOS.md`.
+- `servidor/`: base de datos (Supabase) y funciones de pago (Mercado Pago).
+- `terminos.html` y `privacidad.html`: Términos y Política de privacidad (Ley 1581 de 2012).
