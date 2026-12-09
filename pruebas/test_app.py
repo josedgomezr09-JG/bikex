@@ -64,6 +64,7 @@ def nueva(b, w=390, h=844):
     ctx = b.new_context(viewport={"width": w, "height": h})
     ctx.route("**/fonts.{googleapis,gstatic}.com/**", lambda r: r.abort())
     ctx.route("https://cdnjs.cloudflare.com/**", lambda r: r.fulfill(path=LIBS[r.request.url.rsplit("/", 1)[1]], content_type="application/javascript") if r.request.url.rsplit("/", 1)[1] in LIBS else r.abort())
+    ctx.route("**/config.js", lambda r: r.fulfill(body="window.VEHIX_CFG={}", content_type="application/javascript"))  # modo local
     ctx.set_default_timeout(8000)
     pg = ctx.new_page()
     pg._errs = []
@@ -1018,7 +1019,7 @@ window.supabase={createClient:()=>{const d0=L();let ses=d0.ses||null;const guard
  return {auth:{getSession:async()=>({data:{session:ses}}),onAuthStateChange(){},signInWithOtp:async a=>{__sb.otp=a.email;return {}},
   verifyOtp:async a=>a.token==='123456'?(ses={user:{id:'u-'+a.email,email:a.email}},guardaSes(),{data:{session:ses}}):{error:{message:'x'}},signOut:async()=>{ses=null;guardaSes()}},
   from:q,functions:{invoke:async(n,o)=>{__sb.inv=[n,o.body];return {data:{init_point:location.origin+'/?pagado'}}}}}}};})();"""
-CFG_JS = "window.VEHIX_CFG={supabaseUrl:'https://x.supabase.co',supabaseAnonKey:'k'}"
+CFG_JS = "window.VEHIX_CFG={supabaseUrl:'https://x.supabase.co',supabaseAnonKey:'k',pagos:true}"
 
 
 def con_nube(b, antes=None):

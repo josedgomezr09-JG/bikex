@@ -1,6 +1,7 @@
-// Configuración de VehiX Pro. Mientras esté vacío, la app funciona igual y los pagos dicen "muy pronto".
-// Cuando tengas tu proyecto de Supabase, pega aquí su URL y su "anon public key" (son públicas, no son contraseñas).
+// Configuración de VehiX. La URL y la "publishable key" de Supabase son públicas (no son contraseñas):
+// la seguridad la ponen las reglas RLS de la base de datos.
 window.VEHIX_CFG = {
-  supabaseUrl: '',      // ej. 'https://abcdxyz.supabase.co'
-  supabaseAnonKey: ''   // ej. 'eyJhbGciOi...'
+  supabaseUrl: 'https://uuwdqmpnvhpsipgpgmte.supabase.co',
+  supabaseAnonKey: 'sb_publishable_cLIcAqBFbc3weIAvZXDFcg_OPw-IAnt',
+  pagos: false   // true cuando el servidor de pagos de Mercado Pago esté subido
 };

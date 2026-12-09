@@ -782,7 +782,7 @@ document.addEventListener('click',async e=>{
  if(k==='foto'){const d=await fotoGet(id).catch(()=>null);return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Factura"><div class="dlg"><h2 style="margin:0">Factura</h2>${d?`<img src="${esc(d)}" alt="Foto de la factura" style="width:100%;border-radius:12px">`:'<p class="mut">La foto no está en este teléfono.</p>'}<div class="acts"><button class="ghost" data-act="cerrar">Cerrar</button></div></div></div>`,'foto')}
  if(k==='nube'){if(window.vehixNube)await vehixNube.accion(id);return}
  if(k==='prueba'){if(S.cuenta.pruebaUsada)return;S.cuenta.pruebaHasta=sumarDias(hoy(),PRO.prueba);S.cuenta.pruebaUsada=true;msgs.pro='¡Listo! Tienes VehiX Pro gratis hasta el '+fF(S.cuenta.pruebaHasta)+'.';return save()}
- if(k==='suscribir'){if(CFG.supabaseUrl&&typeof window.vehixIniciarPago==='function')return window.vehixIniciarPago(id);msgs.pro='Los pagos con Mercado Pago se activan muy pronto. Mientras tanto puedes usar la prueba gratis de 7 días.';return render()}
+ if(k==='suscribir'){if(CFG.pagos&&typeof window.vehixIniciarPago==='function')return window.vehixIniciarPago(id);msgs.pro='Los pagos con Mercado Pago se activan muy pronto. Mientras tanto puedes usar la prueba gratis de 7 días.';return render()}
  if(k==='cerrar')return cerrar();
  if(k==='cerrarAviso'){msgs.global='';return render()}
  if(k==='delit'){if(!msgs.delit){msgs.delit=1;modal.html=itemForm(byId(modal.id));return render()}S.items=S.items.filter(x=>x.id!==modal.id);modal=null;msgs.delit=0;return save()}
