@@ -36,6 +36,27 @@
       if (v.data) st.avisos = v.data;
     } catch (e) {}
   }
+  // ---- Estadísticas anónimas de uso (cuántos teléfonos, qué secciones) ----
+  const DISP = (() => { try { let d = localStorage.getItem('vehix-disp'); if (!d) { d = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join(''); localStorage.setItem('vehix-disp', d); } return d; } catch (e) { return ''; } })();
+  const PLAT = (() => { const u = navigator.userAgent, std = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (/VehiXAndroid/.test(u)) return 'android-apk'; if (/iPhone|iPad|iPod/.test(u)) return std ? 'iphone-app' : 'iphone-web';
+    if (/Android/.test(u)) return std ? 'android-app' : 'android-web'; return 'computador'; })();
+  const PEND = 'vehix-uso-pend'; let tUso = null, enviando = false;
+  const pend = () => { try { return JSON.parse(localStorage.getItem(PEND)) || {}; } catch (e) { return {}; } };
+  function contar(k) { if (!DISP || !k) return; const p = pend(); p[k] = (p[k] || 0) + 1; try { localStorage.setItem(PEND, JSON.stringify(p)); } catch (e) {} clearTimeout(tUso); tUso = setTimeout(enviarUso, 15000); }
+  async function enviarUso() {
+    if (!sb || enviando || !DISP) return; const p = pend(); if (!Object.keys(p).length) return;
+    enviando = true;
+    try { const { error } = await sb.rpc('registrar_uso', { p_disp: DISP, p_plat: PLAT, p_ev: p });
+      if (!error) { const q = pend(); for (const k in p) { q[k] = (q[k] || 0) - p[k]; if (q[k] <= 0) delete q[k]; } localStorage.setItem(PEND, JSON.stringify(q)); } } catch (e) {}
+    enviando = false;
+  }
+  const SECC = ['inicio', 'alertas', 'tanqueos', 'piezas', 'lujos', 'historial', 'moto', 'cuenta', 'pro', 'admin'];
+  const contarSeccion = () => { const t = location.hash.slice(1) || 'inicio'; if (SECC.includes(t)) contar('sec_' + t); };
+  window.addEventListener('vehix:uso', e => contar(String(e.detail || '').slice(0, 32)));
+  window.addEventListener('hashchange', contarSeccion);
+  async function cargarEstadisticas() { const { data, error } = await sb.rpc('admin_estadisticas'); if (!error) st.est = data; else st.estErr = error.message; }
+
   async function revisarAdmin() {
     if (!st.sesion) { st.admin = false; return; }
     const { data } = await sb.rpc('es_admin'); st.admin = data === true;
@@ -43,7 +64,7 @@
   async function cargarAdmin() {
     if (!st.admin || st.admCargando) return;
     st.admCargando = true;
-    const [r, v] = await Promise.all([sb.rpc('admin_resumen'), sb.from('avisos').select('*').order('creado', { ascending: false }).limit(30)]);
+    const [r, v] = await Promise.all([sb.rpc('admin_resumen'), sb.from('avisos').select('*').order('creado', { ascending: false }).limit(30), enviarUso().then(cargarEstadisticas)]);
     st.admCargando = false;
     if (r.error) st.admMsg = 'No se pudo cargar el resumen: ' + r.error.message; else st.adm = r.data;
     if (v.data) st.admAvisos = v.data;
@@ -76,6 +97,27 @@
         <span style="font-size:22px" aria-hidden="true">${ic[a.tipo] || ic.info}</span><span style="flex:1"><b>${esc(a.titulo)}</b>${a.texto ? `<br><span class="sm mut">${esc(a.texto)}</span>` : ''}</span>
         <button class="ghost" data-act="nube:visto|${a.id}" aria-label="Cerrar aviso">✕</button></div>`).join('');
     },
+    estHTML() {
+      const E = st.est;
+      if (!E) return st.estErr ? `<p class="sm mut">Estadísticas: ${esc(st.estErr)}</p>` : '';
+      const NOM = { 'iphone-app': '📱 iPhone (app instalada)', 'iphone-web': '📱 iPhone (Safari)', 'android-apk': '🤖 Android (APK)', 'android-app': '🤖 Android (app instalada)', 'android-web': '🤖 Android (navegador)', computador: '💻 Computador', web: '🌐 Web',
+        inicio: 'Inicio', alertas: 'Alertas', tanqueos: 'Tanqueos', piezas: 'Piezas', lujos: 'Lujos', historial: 'Historial', moto: 'Vehículos', cuenta: 'Cuenta', pro: 'VehiX Pro', admin: 'Administrador',
+        abrir: 'Abrir la app', cambio: 'Registrar cambio', tanqueo: 'Registrar tanqueo', lujo: 'Registrar lujo', vehiculo: 'Agregar vehículo', pdf: 'Descargar PDF', prueba: 'Iniciar prueba Pro', 'ver_pago_mes': 'Tocar plan mensual', 'ver_pago_anio': 'Tocar plan anual', moto: 'Vehículos', carro: 'Carros' };
+      const barras = (L, clave) => { const mx = Math.max(1, ...L.map(x => x.n)); return L.length ? `<div style="display:grid;gap:8px">${L.slice(0, 8).map(x => `<div><div class="between sm"><span>${esc(NOM[x[clave]] || x[clave])}</span><b class="num">${x.n}</b></div><div style="height:8px;background:var(--line);border-radius:6px;overflow:hidden"><i style="display:block;height:100%;width:${Math.max(3, x.n / mx * 100)}%;background:var(--acc2)"></i></div></div>`).join('')}</div>` : '<p class="sm mut">Todavía sin datos.</p>'; };
+      const col = (L) => { const mx = Math.max(1, ...L.map(x => x.n)); return L.length ? `<div style="display:flex;gap:4px;align-items:flex-end;height:70px;margin-top:8px">${L.map(x => `<i title="${esc(x.d)}: ${x.n}" style="flex:1;background:var(--acc2);border-radius:3px 3px 0 0;height:${Math.max(6, x.n / mx * 100)}%"></i>`).join('')}</div>` : '<p class="sm mut">Todavía sin datos.</p>'; };
+      const stat = (t, v) => `<div class="stat"><span class="sm mut">${t}</span><b>${v}</b></div>`;
+      const R = E.registros || {}, tipos = (E.tipos || []).map(x => ({ ...x, k: x.k === 'carro' ? '🚗 Carros' : '🏍️ Motos' }));
+      return `<h2>Estadísticas</h2>
+      <div class="stats">${stat('Instalaciones', E.instalaciones)}${stat('Usaron hoy', E.hoy)}${stat('Esta semana', E.semana)}${stat('Este mes', E.mes)}</div>
+      <div class="card" style="margin-top:12px"><span class="sm mut">Teléfonos que abrieron la app por día (14 días)</span>${col(E.activosPorDia || [])}</div>
+      <div class="card" style="margin-top:12px"><span class="sm mut">Instalaciones nuevas por día (14 días)</span>${col(E.instPorDia || [])}</div>
+      <div class="card" style="margin-top:12px"><b>Dónde la usan</b><div style="margin-top:10px">${barras(E.porPlataforma || [], 'p')}</div></div>
+      <div class="card" style="margin-top:12px"><b>Secciones más usadas</b> <span class="sm mut">(30 días)</span><div style="margin-top:10px">${barras(E.secciones || [], 'k')}</div></div>
+      <div class="card" style="margin-top:12px"><b>Lo que más hacen</b> <span class="sm mut">(30 días)</span><div style="margin-top:10px">${barras(E.acciones || [], 'k')}</div></div>
+      <div class="card" style="margin-top:12px"><b>Vehículos registrados</b><div class="stats" style="margin:10px 0">${stat('Vehículos', R.vehiculos || 0)}${stat('Cambios', R.cambios || 0)}${stat('Tanqueos', R.tanqueos || 0)}${stat('Lujos', R.lujos || 0)}</div>${barras(tipos, 'k')}
+        <div class="sm mut" style="margin:12px 0 6px">Marcas más comunes</div>${barras(E.marcas || [], 'k')}</div>
+      <div class="card" style="margin-top:12px"><b>Usuarios más activos</b> <span class="sm mut">(30 días)</span>${(E.topUsuarios || []).length ? `<ul class="hist" style="margin-top:8px">${E.topUsuarios.map((u, i) => `<li><span class="d">#${i + 1}</span><span>${esc(u.email)}<br><span class="sm mut">${u.dias} día${u.dias === 1 ? '' : 's'} · abrió la app ${u.aperturas} veces</span></span><span></span><span></span></li>`).join('')}</ul>` : '<p class="sm mut">Todavía sin datos.</p>'}</div>`;
+    },
     adminHTML() {
       if (!st.admin) return '<h1>Administrador</h1><p class="mut">Solo para la cuenta administradora.</p>';
       if (!st.adm && !st.admCargando && !st.admMsg) setTimeout(cargarAdmin, 0);
@@ -88,6 +130,7 @@
       ${R ? `<div class="stats" style="margin-top:12px">${stat('Usuarios', R.total)}${stat('Nuevos (7 días)', R.nuevos7)}${stat('Activos (7 días)', R.activos7)}${stat('Con Pro', R.pro)}${stat('Pagando', R.pagando)}</div>
       ${pd.length ? `<div class="card" style="margin-top:12px"><span class="sm mut">Registros por día (últimos 14 días)</span><div style="display:flex;gap:4px;align-items:flex-end;height:70px;margin-top:8px">${pd.map(x => `<i title="${esc(x.d)}: ${x.n}" style="flex:1;background:var(--acc2);border-radius:3px 3px 0 0;height:${Math.max(6, x.n / mx * 100)}%"></i>`).join('')}</div></div>` : ''}` : '<p class="mut">Cargando datos…</p>'}
 
+      ${this.estHTML()}
       <h2>Dar o quitar Pro</h2>
       <div class="card" style="display:grid;gap:10px"><label>Correo del usuario<input id="admCor" type="email" autocapitalize="none" placeholder="correo@ejemplo.com"></label>
         <label>Tiempo<select id="admDias"><option value="7">7 días</option><option value="30" selected>1 mes</option><option value="90">3 meses</option><option value="365">1 año</option><option value="3650">Para siempre (10 años)</option></select></label>
@@ -216,7 +259,8 @@
   };
 
   window.addEventListener('vehix:guardado', () => { clearTimeout(tSubir); tSubir = setTimeout(subir, 3000); });
-  window.addEventListener('pagehide', () => { if (tSubir) { clearTimeout(tSubir); subir(); } });
+  window.addEventListener('pagehide', () => { if (tSubir) { clearTimeout(tSubir); subir(); } enviarUso(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') enviarUso(); });
   window.addEventListener('focus', alVolver);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') alVolver(); });
 
@@ -224,6 +268,7 @@
     sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'vehix-nube' } });
     const { data } = await sb.auth.getSession(); st.sesion = data.session;
     await Promise.all([cargarPublico(), revisarAdmin().catch(() => {})]); st.listo = true;
+    contar('abrir'); contarSeccion(); enviarUso();
     sb.auth.onAuthStateChange((_e, s) => { if (s) st.sesion = s; });
     pintar();
     if (st.sesion && app() && app().sesion()) { await alVolver(); subir(); }

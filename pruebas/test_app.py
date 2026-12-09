@@ -1026,9 +1026,11 @@ window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:S0
   verifyOtp:async a=>{if(a.token!=='123456')return {error:{message:'x'}};S0={user:{id:'u-'+a.email,email:a.email}};const d=L();d.ses=S0;if(!d.users.find(u=>u.email===a.email))d.users.push({email:a.email,creado:new Date().toISOString()});G(d);return {data:{session:S0}}},
   signOut:async()=>{S0=null;const d=L();d.ses=null;G(d)}},
   from:Q,
-  rpc:async(n,p)=>{const d=L(),adm=!!S0&&d.admins.includes(S0.user.email);if(n==='es_admin')return {data:adm};if(!adm)return {error:{message:'solo administrador'}};
+  rpc:async(n,p)=>{const d=L(),adm=!!S0&&d.admins.includes(S0.user.email);if(n==='es_admin')return {data:adm};if(n==='registrar_uso'){d.disp=d.disp||{};d.disp[p.p_disp]=p.p_plat;d.ev=d.ev||{};for(const k in p.p_ev)d.ev[k]=(d.ev[k]||0)+p.p_ev[k];if(S0){d.act=d.act||{};d.act[S0.user.email]=(d.act[S0.user.email]||0)+(p.p_ev.abrir||0)}G(d);return {data:null}}if(!adm)return {error:{message:'solo administrador'}};
    const hoy=new Date().toISOString().slice(0,10),sus=d.t.suscripciones;
    if(n==='admin_resumen')return {data:{total:d.users.length,nuevos7:d.users.length,activos7:d.users.length,pro:sus.filter(s=>s.pro_hasta>=hoy).length,pagando:0,porDia:[{d:hoy,n:d.users.length}],usuarios:d.users.map(u=>{const s=sus.find(x=>x.user_id==='u-'+u.email)||{};return {email:u.email,creado:u.creado,ultimo:u.creado,pro_hasta:s.pro_hasta||null,estado:s.estado||null,vehiculos:0,nombre:null}})}};
+   if(n==='admin_estadisticas'){const ev=d.ev||{},hoy=new Date().toISOString().slice(0,10),pl={};Object.values(d.disp||{}).forEach(x=>pl[x]=(pl[x]||0)+1);const arr=f=>Object.entries(ev).filter(([k])=>f(k)).map(([k,n])=>({k:k.startsWith('sec_')?k.slice(4):k,n})).sort((a,b)=>b.n-a.n);const nd=Object.keys(d.disp||{}).length;
+    return {data:{instalaciones:nd,porPlataforma:Object.entries(pl).map(([p,n])=>({p,n})),instPorDia:[{d:hoy,n:nd}],hoy:nd,semana:nd,mes:nd,activosPorDia:[{d:hoy,n:nd}],secciones:arr(k=>k.startsWith('sec_')),acciones:arr(k=>!k.startsWith('sec_')),tipos:[{k:'moto',n:1}],marcas:[{k:'Bajaj',n:1}],registros:{vehiculos:1,cambios:0,tanqueos:1,lujos:0},topUsuarios:Object.entries(d.act||{}).map(([email,a])=>({email,dias:1,aperturas:a}))}}}
    if(n==='admin_dar_pro'){if(!d.users.find(u=>u.email===p.correo))return {error:{message:'Ese correo todavía no tiene cuenta en VehiX'}};const id='u-'+p.correo;let s=sus.find(x=>x.user_id===id);if(!s){s={user_id:id};sus.push(s)}const x=new Date();x.setDate(x.getDate()+p.dias);s.pro_hasta=x.toISOString().slice(0,10);s.estado='regalo';G(d);return {data:s.pro_hasta}}
    if(n==='admin_quitar_pro'){const s=sus.find(x=>x.user_id==='u-'+p.correo);if(s){s.pro_hasta='2000-01-01';s.estado='cancelled'}G(d);return {data:null}}
    return {error:{message:'rpc?'}}},
@@ -1119,9 +1121,8 @@ def _(b):
     ir(pg, "cuenta"); check("Panel de administrador" not in pg.inner_text("main"), "usuario normal ve el panel")
     ir(pg, "admin"); check("Usuarios, Pro" not in pg.inner_text("main") and "Dar o quitar Pro" not in pg.inner_text("main"), "entró a #admin")
     pg.click("nav [href='#cuenta'], a[href='#cuenta']") if pg.locator("a[href='#cuenta']").count() else ir(pg, "cuenta")
-    ir(pg, "cuenta"); pg.click("[data-act=salir]"); entrar_codigo(pg, "jefe@ejemplo.com", "Jefe"); moto(pg, presets=False)
-    ir(pg, "cuenta"); check(espera_texto(pg, "main", "Panel de administrador"), "admin no ve el panel")
-    ir(pg, "admin"); check(espera_texto(pg, "main", "Usuarios (2)"), pg.inner_text("main")[:400])
+    ir(pg, "cuenta"); pg.click("[data-act=salir]"); entrar_codigo(pg, "jefe@ejemplo.com", "Jefe")
+    check(espera_texto(pg, "main", "Usuarios (2)"), pg.inner_text("main")[:400])
     check(not pg._errs, pg._errs); ctx.close()
 
 
@@ -1129,7 +1130,7 @@ def _(b):
 def _(b):
     if not PWA: raise Fallo("OMITIDA")
     ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"], "users": [{"email": "mama@ejemplo.com", "creado": "2026-12-01T10:00:00Z"}]}))
-    entrar_codigo(pg, "jefe@ejemplo.com", "Jefe"); moto(pg, presets=False); ir(pg, "admin")
+    entrar_codigo(pg, "jefe@ejemplo.com", "Jefe"); ir(pg, "admin")
     pg.wait_for_selector("#admCor"); pg.fill("#admCor", "nadie@ejemplo.com"); pg.click("[data-act='nube:admdar']")
     check(espera_texto(pg, "main .msg", "todavía no tiene cuenta"), "aceptó correo sin cuenta")
     pg.fill("#admCor", "mama@ejemplo.com"); pg.select_option("#admDias", "365"); pg.click("[data-act='nube:admdar']")
@@ -1145,7 +1146,7 @@ def _(b):
 def _(b):
     if not PWA: raise Fallo("OMITIDA")
     ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"]}))
-    entrar_codigo(pg, "jefe@ejemplo.com", "Jefe"); moto(pg, presets=False); ir(pg, "admin")
+    entrar_codigo(pg, "jefe@ejemplo.com", "Jefe"); ir(pg, "admin")
     pg.wait_for_selector("#avTit"); pg.fill("#avTit", "Nueva versión 2.3"); pg.fill("#avTxt", "Ya puedes entrar con tu correo."); pg.click("[data-act='nube:avpub']")
     check(espera_texto(pg, "main .msg", "Aviso publicado"), "no publicó")
     ir(pg, "cuenta"); pg.click("[data-act=salir]"); entrar_codigo(pg, "hijo@ejemplo.com", "Hijo"); moto(pg, presets=False)
@@ -1159,18 +1160,20 @@ def _(b):
 def _(b):
     if not PWA: raise Fallo("OMITIDA")
     ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"]}))
-    entrar_codigo(pg, "jefe@ejemplo.com", "Jefe"); moto(pg, presets=False); ir(pg, "admin")
+    entrar_codigo(pg, "jefe@ejemplo.com", "Jefe")
     pg.wait_for_selector("#ajMes"); pg.fill("#ajMes", "5900"); pg.fill("#ajAnio", "49900"); pg.fill("#ajPrueba", "14")
-    pg.check("#ajMant"); pg.click("[data-act='nube:ajguardar']"); check(espera_texto(pg, "main .msg", "Ajustes guardados"), "no guardó")
+    pg.click("[data-act='nube:ajguardar']"); check(espera_texto(pg, "main .msg", "Ajustes guardados"), "no guardó")
+    pg.check("#ajMant"); pg.click("[data-act='nube:ajguardar']"); check(espera_texto(pg, "main .msg", "Ajustes guardados"), "no guardó mantenimiento")
+    check("En mantenimiento" not in pg.inner_text("body"), "el admin quedó bloqueado")
+    estado = pg.evaluate("localStorage.getItem('__fakeNube')"); ctx.close()
+    import json as _j
+    ctx, pg = con_nube(b, "if(!sessionStorage.getItem('m')){sessionStorage.setItem('m',1);const d=JSON.parse(" + _j.dumps(estado) + ");d.ses=null;localStorage.setItem('__fakeNube',JSON.stringify(d))}")
+    check(espera_texto(pg, "main", "En mantenimiento"), "el usuario no ve el mantenimiento"); ctx.close()
+    d = _j.loads(estado); d["ses"] = None; d["t"]["ajustes"][0]["mantenimiento"] = False
+    ctx, pg = con_nube(b, "if(!sessionStorage.getItem('m')){sessionStorage.setItem('m',1);localStorage.setItem('__fakeNube'," + _j.dumps(_j.dumps(d)) + ")}")
+    entrar_codigo(pg, "cliente@ejemplo.com", "Cliente"); moto(pg, presets=False)
     ir(pg, "pro"); t = pg.inner_text("main"); check("$5.900" in t and "$49.900" in t and "Probar 14 días gratis" in t and "Ahorra 30%" in t, t[:600])
-    check("En mantenimiento" not in t, "el admin quedó bloqueado")
-    ctx2 = b.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
-    estado = pg.evaluate("localStorage.getItem('__fakeNube')")
-    ctx.close()
-    ctx, pg = con_nube(b, "if(!sessionStorage.getItem('m')){sessionStorage.setItem('m',1);const d=JSON.parse(" + __import__("json").dumps(estado) + ");d.ses=null;localStorage.setItem('__fakeNube',JSON.stringify(d))}")
-    check(espera_texto(pg, "main", "En mantenimiento"), "el usuario no ve el mantenimiento")
-    ctx2.close(); check(not pg._errs, pg._errs); ctx.close()
-
+    check(not pg._errs, pg._errs); ctx.close()
 
 
 @caso("NUBE", "NB-03", "En 'Registra tu vehículo' se puede volver atrás y entrar con otra cuenta")
@@ -1181,6 +1184,37 @@ def _(b):
     pg.click("text=← Volver · entrar con otra cuenta"); pg.wait_for_selector("#nbCorreo")
     entrar_codigo(pg, "bueno@ejemplo.com", "Bueno"); pg.wait_for_selector("#mMar")
     check(S(pg)["cuenta"]["correo"] == "bueno@ejemplo.com", S(pg)["cuenta"]); check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("ADMIN", "AD-05", "La cuenta administradora entra directo al panel, sin registrar vehículo, y puede cerrar sesión")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"]}))
+    entrar_codigo(pg, "jefe@ejemplo.com", "Jefe")
+    check(espera_texto(pg, "main", "Dar o quitar Pro"), pg.inner_text("body")[:300])
+    check(pg.locator("#mMar").count() == 0 and "Registra tu vehículo" not in pg.inner_text("body"), "pidió vehículo")
+    pg.wait_for_selector("#avTit"); pg.fill("#avTit", "Hola"); pg.click("[data-act='nube:avpub']"); check(espera_texto(pg, "main .msg", "Aviso publicado"), "el panel no funciona sin vehículo")
+    pg.click("header [data-act=salir]"); pg.wait_for_selector("#nbCorreo")
+    entrar_codigo(pg, "normal@ejemplo.com", "Normal"); pg.wait_for_selector("#mMar")
+    check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("ADMIN", "AD-06", "Estadísticas: instalaciones, dónde la usan, secciones y acciones más usadas, usuarios más activos")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"]}))
+    entrar_codigo(pg, "maria@ejemplo.com", "María"); moto(pg, presets=False)
+    ir(pg, "tanqueos"); tanquear(pg, 10000, 20000, 2); ir(pg, "historial")
+    pg.evaluate("window.dispatchEvent(new Event('pagehide'))")
+    pg.wait_for_function("(window.__sb.db.ev||{}).tanqueo===1 && (window.__sb.db.ev||{}).sec_tanqueos>=1", timeout=8000)
+    ev = pg.evaluate("window.__sb.db.ev"); check(ev.get("abrir", 0) >= 1 and ev.get("vehiculo") == 1, ev)
+    check(pg.evaluate("Object.values(window.__sb.db.disp)[0]") == "computador", pg.evaluate("window.__sb.db.disp"))
+    ir(pg, "cuenta"); pg.click("[data-act=salir]"); entrar_codigo(pg, "jefe@ejemplo.com", "Jefe")
+    check(espera_texto(pg, "main", "Estadísticas"), "sin estadísticas")
+    t = pg.inner_text("main")
+    for frase in ["Instalaciones", "Dónde la usan", "Computador", "Secciones más usadas", "Tanqueos", "Registrar tanqueo", "Usuarios más activos", "maria@ejemplo.com", "Bajaj"]:
+        check(frase in t, "falta: " + frase)
+    check(not pg._errs, pg._errs); ctx.close()
 
 # =====================================================================
 def main():
