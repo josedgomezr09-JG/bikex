@@ -3,7 +3,7 @@
 (function () {
   const CFG = window.VEHIX_CFG || {};
   if (!CFG.supabaseUrl || !CFG.supabaseAnonKey) return;
-  const st = { listo: false, sesion: null, correo: '', nombre: '', esperandoCodigo: false, msg: '', ultima: null, ocupado: false };
+  const st = { ajustes: null, avisos: [], admin: false, adm: null, admAvisos: [], admMsg: '', admCargando: false, listo: false, sesion: null, correo: '', nombre: '', esperandoCodigo: false, msg: '', ultima: null, ocupado: false };
   let sb = null, tSubir = null;
   const app = () => window.vehixApp;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22,17 +22,99 @@
     const { error } = await sb.from('respaldos').upsert({ user_id: st.sesion.user.id, datos: app().datos(), updated_at: new Date().toISOString() });
     if (!error) st.ultima = new Date();
   }
+  const cop = n => '$' + Math.round(+n || 0).toLocaleString('es-CO');
+  const fC = f => f ? new Date(f).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+  const VISTOS = 'vehix-avisos-vistos';
+  const vistos = () => { try { return JSON.parse(localStorage.getItem(VISTOS)) || []; } catch (e) { return []; } };
+  async function cargarPublico() {
+    try {
+      const [a, v] = await Promise.all([
+        sb.from('ajustes').select('*').eq('id', 1).maybeSingle(),
+        sb.from('avisos').select('id,titulo,texto,tipo,creado').eq('activo', true).order('creado', { ascending: false }).limit(5)
+      ]);
+      if (a.data) { st.ajustes = a.data; app() && app().aplicarAjustes(a.data); }
+      if (v.data) st.avisos = v.data;
+    } catch (e) {}
+  }
+  async function revisarAdmin() {
+    if (!st.sesion) { st.admin = false; return; }
+    const { data } = await sb.rpc('es_admin'); st.admin = data === true;
+  }
+  async function cargarAdmin() {
+    if (!st.admin || st.admCargando) return;
+    st.admCargando = true;
+    const [r, v] = await Promise.all([sb.rpc('admin_resumen'), sb.from('avisos').select('*').order('creado', { ascending: false }).limit(30)]);
+    st.admCargando = false;
+    if (r.error) st.admMsg = 'No se pudo cargar el resumen: ' + r.error.message; else st.adm = r.data;
+    if (v.data) st.admAvisos = v.data;
+    pintar();
+  }
   async function revisarPro() {
     if (!st.sesion) return;
     const { data, error } = await sb.from('suscripciones').select('estado,plan,pro_hasta').eq('user_id', st.sesion.user.id).maybeSingle();
     if (!error && data && data.pro_hasta) app().setPro(data.pro_hasta, data.plan, data.estado);
   }
-  async function alVolver() {  // otro teléfono pudo cambiar los datos
+  async function alVolver() {  // otro teléfono pudo cambiar los datos, o el admin publicó algo
+    try { await cargarPublico(); pintar(); } catch (e) {}
     if (!st.sesion || !app() || !app().sesion()) return;
     try { app().traerNube(await leerNube()); await revisarPro(); } catch (e) {}
   }
 
   window.vehixNube = {
+    esAdmin: () => st.admin,
+    enMantenimiento: () => !!(st.ajustes && st.ajustes.mantenimiento && !st.admin),
+    mantHTML() {
+      return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128"><h1>En mantenimiento</h1>
+        <p class="mut">${esc(st.ajustes.mensaje_mant)}</p><p class="sm mut">Tus datos están guardados y seguros.</p>
+        ${st.sesion ? '' : `<details style="margin-top:20px"><summary class="sm mut">Soy administrador</summary>${this.authHTML()}</details>`}</div></main>`;
+    },
+    avisosHTML() {
+      const ya = vistos(), L = st.avisos.filter(a => !ya.includes(a.id));
+      if (!L.length) return '';
+      const col = { info: 'var(--acc2)', nuevo: '#3ecf74', importante: '#f2c230' }, ic = { info: 'ℹ️', nuevo: '✨', importante: '⚠️' };
+      return L.map(a => `<div class="card" role="status" style="border-color:${col[a.tipo] || col.info};margin-bottom:12px;display:flex;gap:10px;align-items:flex-start">
+        <span style="font-size:22px" aria-hidden="true">${ic[a.tipo] || ic.info}</span><span style="flex:1"><b>${esc(a.titulo)}</b>${a.texto ? `<br><span class="sm mut">${esc(a.texto)}</span>` : ''}</span>
+        <button class="ghost" data-act="nube:visto|${a.id}" aria-label="Cerrar aviso">✕</button></div>`).join('');
+    },
+    adminHTML() {
+      if (!st.admin) return '<h1>Administrador</h1><p class="mut">Solo para la cuenta administradora.</p>';
+      if (!st.adm && !st.admCargando && !st.admMsg) setTimeout(cargarAdmin, 0);
+      const R = st.adm, aj = st.ajustes || {}, msg = `<div class="msg" role="status">${esc(st.admMsg)}</div>`;
+      const stat = (t, v) => `<div class="stat"><span class="sm mut">${t}</span><b>${v}</b></div>`;
+      const pd = R ? R.porDia : [], mx = Math.max(1, ...pd.map(x => x.n));
+      const estadoPro = u => u.pro_hasta && u.pro_hasta >= new Date().toISOString().slice(0, 10)
+        ? `<span class="tag ok">Pro${u.estado === 'regalo' ? ' regalo' : u.estado === 'authorized' ? ' pagando' : ''} · hasta ${fC(u.pro_hasta + 'T12:00')}</span>` : '<span class="tag">Gratis</span>';
+      return `<div class="between"><h1 style="margin:0">Administrador</h1><button class="ghost" data-act="nube:admrecargar" aria-label="Actualizar datos">↻ Actualizar</button></div>${msg}
+      ${R ? `<div class="stats" style="margin-top:12px">${stat('Usuarios', R.total)}${stat('Nuevos (7 días)', R.nuevos7)}${stat('Activos (7 días)', R.activos7)}${stat('Con Pro', R.pro)}${stat('Pagando', R.pagando)}</div>
+      ${pd.length ? `<div class="card" style="margin-top:12px"><span class="sm mut">Registros por día (últimos 14 días)</span><div style="display:flex;gap:4px;align-items:flex-end;height:70px;margin-top:8px">${pd.map(x => `<i title="${esc(x.d)}: ${x.n}" style="flex:1;background:var(--acc2);border-radius:3px 3px 0 0;height:${Math.max(6, x.n / mx * 100)}%"></i>`).join('')}</div></div>` : ''}` : '<p class="mut">Cargando datos…</p>'}
+
+      <h2>Dar o quitar Pro</h2>
+      <div class="card" style="display:grid;gap:10px"><label>Correo del usuario<input id="admCor" type="email" autocapitalize="none" placeholder="correo@ejemplo.com"></label>
+        <label>Tiempo<select id="admDias"><option value="7">7 días</option><option value="30" selected>1 mes</option><option value="90">3 meses</option><option value="365">1 año</option><option value="3650">Para siempre (10 años)</option></select></label>
+        <div class="acts"><button class="pri" data-act="nube:admdar">⭐ Dar Pro</button><button class="ghost red" data-act="nube:admquitar">Quitar Pro</button></div></div>
+
+      <h2>Avisos y novedades</h2>
+      <div class="card" style="display:grid;gap:10px"><label>Título<input id="avTit" maxlength="80" placeholder="Ej. Nueva versión: fotos de facturas"></label>
+        <label>Mensaje (opcional)<textarea id="avTxt" maxlength="600" rows="3" placeholder="Qué cambió o qué deben saber"></textarea></label>
+        <label>Tipo<select id="avTipo"><option value="nuevo">✨ Novedad</option><option value="info">ℹ️ Información</option><option value="importante">⚠️ Importante</option></select></label>
+        <div class="acts"><button class="pri" data-act="nube:avpub">Publicar a todos</button></div></div>
+      ${st.admAvisos.length ? `<ul class="hist" style="margin-top:10px">${st.admAvisos.map(a => `<li><span class="d">${fC(a.creado)}</span><span>${esc(a.titulo)}<br><span class="sm mut">${a.activo ? 'Visible' : 'Oculto'}</span></span><span></span>
+        <span class="row" style="gap:4px;flex-wrap:nowrap"><button class="ghost" data-act="nube:avact|${a.id}|${a.activo ? 0 : 1}">${a.activo ? 'Ocultar' : 'Mostrar'}</button><button class="ghost red" data-act="nube:avdel|${a.id}" aria-label="Borrar aviso">✕</button></span></li>`).join('')}</ul>` : ''}
+
+      <h2>Ajustes de la app</h2>
+      <div class="card" style="display:grid;gap:10px">
+        <div class="row" style="gap:10px;flex-wrap:nowrap"><label style="flex:1">Precio mensual<input id="ajMes" type="number" inputmode="numeric" min="0" value="${aj.precio_mes ?? 4900}"></label><label style="flex:1">Precio anual<input id="ajAnio" type="number" inputmode="numeric" min="0" value="${aj.precio_anio ?? 39900}"></label></div>
+        <label>Días de prueba gratis<input id="ajPrueba" type="number" inputmode="numeric" min="0" max="60" value="${aj.prueba_dias ?? 7}"></label>
+        <label style="display:flex;gap:10px;align-items:center"><input id="ajPagos" type="checkbox" ${aj.pagos ? 'checked' : ''} style="width:24px;height:24px"> Pagos con Mercado Pago encendidos</label>
+        <label style="display:flex;gap:10px;align-items:center"><input id="ajMant" type="checkbox" ${aj.mantenimiento ? 'checked' : ''} style="width:24px;height:24px"> App en mantenimiento (solo tú puedes entrar)</label>
+        <label>Mensaje de mantenimiento<input id="ajMsg" maxlength="200" value="${esc(aj.mensaje_mant || '')}"></label>
+        <div class="acts"><button class="pri" data-act="nube:ajguardar">Guardar ajustes</button></div>
+        <p class="sm mut" style="margin:0">Los precios nuevos se aplican a las suscripciones que se creen desde ahora. Los cambios al diseño o funciones de la app los hacemos en el código y se publican en GitHub: el teléfono de cada usuario se actualiza solo al abrir la app.</p></div>
+
+      <h2>Usuarios${R ? ` (${R.usuarios.length})` : ''}</h2>
+      ${R && R.usuarios.length ? `<ul class="hist">${R.usuarios.map(u => `<li><span class="d">${fC(u.creado)}</span><span>${esc(u.nombre || '—')}<br><span class="sm mut">${esc(u.email)} · ${u.vehiculos} veh. · última vez ${fC(u.ultimo)}</span><br>${estadoPro(u)}</span><span></span>
+        <span class="row" style="gap:4px;flex-wrap:nowrap"><button class="ghost" data-act="nube:admdar1|${esc(u.email)}" aria-label="Dar un mes de Pro a ${esc(u.email)}">+1 mes</button></span></li>`).join('')}</ul>` : '<p class="mut">Todavía no hay usuarios.</p>'}`;
+    },
     // Pantalla de inicio de sesión
     authHTML() {
       const msg = `<div class="msg" role="status">${esc(st.msg)}</div>`;
@@ -59,6 +141,37 @@
     },
     async accion(k) {
       try {
+        const [cmd, a1, a2] = String(k).split('|');
+        const admRes = async (p, ok) => { const { error } = await p; st.admMsg = error ? 'Error: ' + error.message : ok; if (!error) { st.adm = null; await Promise.all([cargarAdmin(), cargarPublico()]); } pintar(); };
+        if (cmd === 'visto') { const ya = vistos(); ya.push(+a1); try { localStorage.setItem(VISTOS, JSON.stringify(ya.slice(-50))); } catch (e) {} return pintar(); }
+        if (cmd.startsWith('adm') || cmd.startsWith('av') || cmd.startsWith('aj')) {
+          if (!st.admin) return;
+          if (cmd === 'admrecargar') { st.adm = null; st.admMsg = ''; await Promise.all([cargarAdmin(), cargarPublico()]); return pintar(); }
+          if (cmd === 'admdar' || cmd === 'admdar1') {
+            const c = cmd === 'admdar1' ? a1 : val('#admCor'), d = cmd === 'admdar1' ? 30 : +val('#admDias');
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) { st.admMsg = 'Escribe el correo del usuario.'; return pintar(); }
+            return admRes(sb.rpc('admin_dar_pro', { correo: c, dias: d }), `Listo: ${c} tiene Pro ${d} días más.`);
+          }
+          if (cmd === 'admquitar') {
+            const c = val('#admCor'); if (!c) { st.admMsg = 'Escribe el correo del usuario.'; return pintar(); }
+            if (!confirm('¿Quitar Pro a ' + c + '?')) return;
+            return admRes(sb.rpc('admin_quitar_pro', { correo: c }), `Listo: ${c} ya no tiene Pro.`);
+          }
+          if (cmd === 'avpub') {
+            const t = val('#avTit'); if (!t) { st.admMsg = 'Escribe el título del aviso.'; return pintar(); }
+            return admRes(sb.from('avisos').insert({ titulo: t, texto: val('#avTxt'), tipo: val('#avTipo') || 'info' }), 'Aviso publicado: todos lo verán al abrir la app.');
+          }
+          if (cmd === 'avact') return admRes(sb.from('avisos').update({ activo: a2 === '1' }).eq('id', +a1), a2 === '1' ? 'Aviso visible.' : 'Aviso oculto.');
+          if (cmd === 'avdel') { if (!confirm('¿Borrar este aviso?')) return; return admRes(sb.from('avisos').delete().eq('id', +a1), 'Aviso borrado.'); }
+          if (cmd === 'ajguardar') {
+            const n = sel => Math.max(0, Math.round(+val(sel) || 0));
+            const d = { precio_mes: n('#ajMes'), precio_anio: n('#ajAnio'), prueba_dias: Math.min(60, n('#ajPrueba')), pagos: !!document.querySelector('#ajPagos')?.checked,
+              mantenimiento: !!document.querySelector('#ajMant')?.checked, mensaje_mant: val('#ajMsg') || 'Estamos mejorando VehiX. Vuelve en unos minutos.', actualizado: new Date().toISOString() };
+            if (!d.precio_mes || !d.precio_anio) { st.admMsg = 'Los precios no pueden quedar en cero.'; return pintar(); }
+            return admRes(sb.from('ajustes').update(d).eq('id', 1), 'Ajustes guardados. Se aplican al abrir la app.');
+          }
+          return;
+        }
         if (k === 'enviar') {
           const c = (val('#nbCorreo') || st.correo).toLowerCase();
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) return aviso('Escribe un correo válido.');
@@ -77,6 +190,7 @@
           if (error || !data.session) return aviso('Código incorrecto o vencido. Pide otro.');
           st.sesion = data.session; st.esperandoCodigo = false; st.msg = '';
           let N = null; try { N = await leerNube(); } catch (e) {}
+          await revisarAdmin();
           app().entrarNube(st.correo, st.nombre, N);
           await revisarPro(); await subir(); return pintar();
         }
@@ -88,7 +202,7 @@
       clearTimeout(tSubir);
       try { await subir(); } catch (e) {}
       try { await sb.auth.signOut(); } catch (e) {}
-      st.sesion = null; st.correo = ''; st.nombre = ''; st.msg = '';
+      st.sesion = null; st.admin = false; st.adm = null; st.correo = ''; st.nombre = ''; st.msg = '';
       app().salirLocal();
     }
   };
@@ -108,7 +222,8 @@
 
   cargar('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js').then(async () => {
     sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'vehix-nube' } });
-    const { data } = await sb.auth.getSession(); st.sesion = data.session; st.listo = true;
+    const { data } = await sb.auth.getSession(); st.sesion = data.session;
+    await Promise.all([cargarPublico(), revisarAdmin().catch(() => {})]); st.listo = true;
     sb.auth.onAuthStateChange((_e, s) => { if (s) st.sesion = s; });
     pintar();
     if (st.sesion && app() && app().sesion()) { await alVolver(); subir(); }

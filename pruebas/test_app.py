@@ -1011,14 +1011,28 @@ def _(b):
 
 
 
-FAKE_SB = """(()=>{const K='__fakeNube',L=()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return {}}},G=d=>localStorage.setItem(K,JSON.stringify(d));
-window.__sb={get db(){return L()},inv:null,otp:null};
-window.supabase={createClient:()=>{const d0=L();let ses=d0.ses||null;const guardaSes=()=>{const d=L();d.ses=ses;G(d)};
- const q=t=>({select:()=>({eq:(_c,uid)=>({maybeSingle:async()=>{const d=L();if(t==='suscripciones')return {data:(d.pro||{})[uid]||null};const r=(d.resp||{})[uid];return {data:r?{datos:r,updated_at:new Date().toISOString()}:null}}})}),
-  upsert:async r=>{const d=L();d.resp=d.resp||{};d.resp[r.user_id]=r.datos;d.subidas=(d.subidas||0)+1;G(d);return {}}});
- return {auth:{getSession:async()=>({data:{session:ses}}),onAuthStateChange(){},signInWithOtp:async a=>{__sb.otp=a.email;return {}},
-  verifyOtp:async a=>a.token==='123456'?(ses={user:{id:'u-'+a.email,email:a.email}},guardaSes(),{data:{session:ses}}):{error:{message:'x'}},signOut:async()=>{ses=null;guardaSes()}},
-  from:q,functions:{invoke:async(n,o)=>{__sb.inv=[n,o.body];return {data:{init_point:location.origin+'/?pagado'}}}}}}};})();"""
+FAKE_SB = """(()=>{const K='__fakeNube',L=()=>{let d;try{d=JSON.parse(localStorage.getItem(K))||{}}catch(e){d={}}d.t=d.t||{};d.t.ajustes=d.t.ajustes||[{id:1,precio_mes:4900,precio_anio:39900,prueba_dias:7,pagos:true,mantenimiento:false,mensaje_mant:'Mantenimiento'}];['avisos','suscripciones','respaldos'].forEach(k=>d.t[k]=d.t[k]||[]);d.admins=d.admins||[];d.users=d.users||[];return d},G=d=>localStorage.setItem(K,JSON.stringify(d));
+window.__sb={get db(){return L()},inv:null,otp:null,resp:uid=>(L().t.respaldos.find(r=>r.user_id===uid)||{}).datos};
+function Q(t){const q={f:[],op:'select',row:null,ord:null,lim:null,one:false};const run=()=>{const d=L();let R=d.t[t];const m=r=>q.f.every(([c,v])=>r[c]===v);
+ if(q.op==='insert'){const r={id:(R.reduce((a,x)=>Math.max(a,x.id||0),0)+1),activo:true,creado:new Date().toISOString(),...q.row};R.push(r);G(d);return {data:null}}
+ if(q.op==='upsert'){const k=q.row.user_id!=null?'user_id':'id';const ex=R.find(r=>r[k]===q.row[k]);if(ex)Object.assign(ex,q.row);else R.push({...q.row});d.subidas=(d.subidas||0)+1;G(d);return {data:null}}
+ if(q.op==='update'){if(t==='ajustes'&&!d.admins.includes(ses()?.user.email))return {error:{message:'rls'}};R.filter(m).forEach(r=>Object.assign(r,q.row));G(d);return {data:null}}
+ if(q.op==='delete'){d.t[t]=R.filter(r=>!m(r));G(d);return {data:null}}
+ let out=R.filter(m);if(q.ord)out=out.slice().sort((a,b)=>(a[q.ord.c]>b[q.ord.c]?1:-1)*(q.ord.asc?1:-1));if(q.lim)out=out.slice(0,q.lim);return {data:q.one?(out[0]||null):out}};
+ const b={select(){return b},eq(c,v){q.f.push([c,v]);return b},order(c,o){q.ord={c,asc:!(o&&o.ascending===false)};return b},limit(n){q.lim=n;return b},maybeSingle(){q.one=true;return Promise.resolve(run())},
+  insert(r){q.op='insert';q.row=r;return b},update(r){q.op='update';q.row=r;return b},delete(){q.op='delete';return b},upsert(r){q.op='upsert';q.row=r;return Promise.resolve(run())},then(ok,no){return Promise.resolve(run()).then(ok,no)}};return b}
+let S0=L().ses||null;const ses=()=>S0;
+window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:S0}}),onAuthStateChange(){},signInWithOtp:async a=>{__sb.otp=a.email;return {}},
+  verifyOtp:async a=>{if(a.token!=='123456')return {error:{message:'x'}};S0={user:{id:'u-'+a.email,email:a.email}};const d=L();d.ses=S0;if(!d.users.find(u=>u.email===a.email))d.users.push({email:a.email,creado:new Date().toISOString()});G(d);return {data:{session:S0}}},
+  signOut:async()=>{S0=null;const d=L();d.ses=null;G(d)}},
+  from:Q,
+  rpc:async(n,p)=>{const d=L(),adm=!!S0&&d.admins.includes(S0.user.email);if(n==='es_admin')return {data:adm};if(!adm)return {error:{message:'solo administrador'}};
+   const hoy=new Date().toISOString().slice(0,10),sus=d.t.suscripciones;
+   if(n==='admin_resumen')return {data:{total:d.users.length,nuevos7:d.users.length,activos7:d.users.length,pro:sus.filter(s=>s.pro_hasta>=hoy).length,pagando:0,porDia:[{d:hoy,n:d.users.length}],usuarios:d.users.map(u=>{const s=sus.find(x=>x.user_id==='u-'+u.email)||{};return {email:u.email,creado:u.creado,ultimo:u.creado,pro_hasta:s.pro_hasta||null,estado:s.estado||null,vehiculos:0,nombre:null}})}};
+   if(n==='admin_dar_pro'){if(!d.users.find(u=>u.email===p.correo))return {error:{message:'Ese correo todavía no tiene cuenta en VehiX'}};const id='u-'+p.correo;let s=sus.find(x=>x.user_id===id);if(!s){s={user_id:id};sus.push(s)}const x=new Date();x.setDate(x.getDate()+p.dias);s.pro_hasta=x.toISOString().slice(0,10);s.estado='regalo';G(d);return {data:s.pro_hasta}}
+   if(n==='admin_quitar_pro'){const s=sus.find(x=>x.user_id==='u-'+p.correo);if(s){s.pro_hasta='2000-01-01';s.estado='cancelled'}G(d);return {data:null}}
+   return {error:{message:'rpc?'}}},
+  functions:{invoke:async(n,o)=>{__sb.inv=[n,o.body];return {data:{init_point:location.origin+'/?pagado'}}}}})};})();"""
 CFG_JS = "window.VEHIX_CFG={supabaseUrl:'https://x.supabase.co',supabaseAnonKey:'k',pagos:true}"
 
 
@@ -1053,7 +1067,7 @@ def _(b):
     pg.fill("#nbCod", "111111"); pg.click("[data-act='nube:verificar']"); check(espera_texto(pg, ".msg", "incorrecto"), "aceptó código malo")
     pg.fill("#nbCod", "123456"); pg.click("[data-act='nube:verificar']")
     moto(pg, presets=False); tanquear(pg, 10000, 20000, 2)
-    pg.wait_for_function("(window.__sb.db.resp||{})['u-andres@ejemplo.com']?.vehs?.[0]?.tanq?.length===1", timeout=8000)
+    pg.wait_for_function("__sb.resp('u-andres@ejemplo.com')?.vehs?.[0]?.tanq?.length===1", timeout=8000)
     ir(pg, "cuenta"); pg.click("[data-act=salir]"); pg.wait_for_selector("#nbCorreo")
     check(pg.evaluate("localStorage.getItem('motoApp2')") is None, "dejó los datos en el teléfono")
     entrar_codigo(pg, "andres@ejemplo.com")
@@ -1075,7 +1089,7 @@ def _(b):
     pg.wait_for_selector("main"); ir(pg, "cuenta")
     check(espera_texto(pg, "main", "Guarda tus datos en tu cuenta"), "no ofrece la nube")
     entrar_codigo(pg, "carlos@ejemplo.com")
-    pg.wait_for_function("(window.__sb.db.resp||{})['u-carlos@ejemplo.com']?.vehs?.[0]?.ficha?.marca==='Yamaha'", timeout=8000)
+    pg.wait_for_function("__sb.resp('u-carlos@ejemplo.com')?.vehs?.[0]?.ficha?.marca==='Yamaha'", timeout=8000)
     c = S(pg)["cuenta"]; check(c["nombre"] == "Carlos" and c["correo"] == "carlos@ejemplo.com" and c.get("nube"), c)
     check(len(S(pg)["vehs"]) == 1, "perdió el vehículo"); check(not pg._errs, pg._errs); ctx.close()
 
@@ -1083,12 +1097,79 @@ def _(b):
 @caso("PRO", "PRO-06", "Pro con la nube: el pago abre Mercado Pago y el estado Pro llega del servidor")
 def _(b):
     if not PWA: raise Fallo("OMITIDA")
-    ctx, pg = con_nube(b, "if(!sessionStorage.getItem('y')){sessionStorage.setItem('y',1);localStorage.setItem('__fakeNube',JSON.stringify({pro:{'u-ana@ejemplo.com':{estado:'authorized',plan:'anio',pro_hasta:'2099-01-31'}}}))}")
+    ctx, pg = con_nube(b, "if(!sessionStorage.getItem('y')){sessionStorage.setItem('y',1);localStorage.setItem('__fakeNube',JSON.stringify({t:{suscripciones:[{user_id:'u-ana@ejemplo.com',estado:'authorized',plan:'anio',pro_hasta:'2099-01-31'}]}}))}")
     entrar_codigo(pg, "ana@ejemplo.com", "Ana"); moto(pg, presets=False)
     ir(pg, "pro"); check(espera_texto(pg, "main", "Eres Pro hasta el"), "no tomó el estado Pro del servidor")
     check(S(pg)["cuenta"]["proHasta"] == "2099-01-31", "proHasta")
     with pg.expect_navigation(): pg.click("[data-act='suscribir:anio']")
     check("pagado" in pg.url, pg.url); ctx.close()
+
+
+
+def sembrar(datos):
+    import json as _j
+    return "if(!sessionStorage.getItem('s')){sessionStorage.setItem('s',1);localStorage.setItem('__fakeNube'," + _j.dumps(_j.dumps(datos)) + ")}"
+
+
+@caso("ADMIN", "AD-01", "Solo la cuenta administradora ve el panel; un usuario normal no puede entrar a #admin")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"]}))
+    entrar_codigo(pg, "normal@ejemplo.com", "Normal"); moto(pg, presets=False)
+    ir(pg, "cuenta"); check("Panel de administrador" not in pg.inner_text("main"), "usuario normal ve el panel")
+    ir(pg, "admin"); check("Usuarios, Pro" not in pg.inner_text("main") and "Dar o quitar Pro" not in pg.inner_text("main"), "entró a #admin")
+    pg.click("nav [href='#cuenta'], a[href='#cuenta']") if pg.locator("a[href='#cuenta']").count() else ir(pg, "cuenta")
+    ir(pg, "cuenta"); pg.click("[data-act=salir]"); entrar_codigo(pg, "jefe@ejemplo.com", "Jefe"); moto(pg, presets=False)
+    ir(pg, "cuenta"); check(espera_texto(pg, "main", "Panel de administrador"), "admin no ve el panel")
+    ir(pg, "admin"); check(espera_texto(pg, "main", "Usuarios (2)"), pg.inner_text("main")[:400])
+    check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("ADMIN", "AD-02", "El admin da y quita Pro por correo, y el usuario lo recibe al abrir la app")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"], "users": [{"email": "mama@ejemplo.com", "creado": "2026-12-01T10:00:00Z"}]}))
+    entrar_codigo(pg, "jefe@ejemplo.com", "Jefe"); moto(pg, presets=False); ir(pg, "admin")
+    pg.wait_for_selector("#admCor"); pg.fill("#admCor", "nadie@ejemplo.com"); pg.click("[data-act='nube:admdar']")
+    check(espera_texto(pg, "main .msg", "todavía no tiene cuenta"), "aceptó correo sin cuenta")
+    pg.fill("#admCor", "mama@ejemplo.com"); pg.select_option("#admDias", "365"); pg.click("[data-act='nube:admdar']")
+    check(espera_texto(pg, "main .msg", "mama@ejemplo.com tiene Pro 365 días"), "no dio Pro")
+    s = pg.evaluate("__sb.db.t.suscripciones.find(x=>x.user_id==='u-mama@ejemplo.com')"); check(s["pro_hasta"] == fecha(365) and s["estado"] == "regalo", s)
+    check(espera_texto(pg, "main", "Pro regalo"), "la lista no muestra el Pro")
+    pg.fill("#admCor", "mama@ejemplo.com"); pg.once("dialog", lambda d: d.accept()); pg.click("[data-act='nube:admquitar']")
+    check(espera_texto(pg, "main .msg", "ya no tiene Pro"), "no quitó Pro")
+    check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("ADMIN", "AD-03", "Avisos: el admin publica y todos lo ven en Inicio; se puede cerrar y ocultar")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"]}))
+    entrar_codigo(pg, "jefe@ejemplo.com", "Jefe"); moto(pg, presets=False); ir(pg, "admin")
+    pg.wait_for_selector("#avTit"); pg.fill("#avTit", "Nueva versión 2.3"); pg.fill("#avTxt", "Ya puedes entrar con tu correo."); pg.click("[data-act='nube:avpub']")
+    check(espera_texto(pg, "main .msg", "Aviso publicado"), "no publicó")
+    ir(pg, "cuenta"); pg.click("[data-act=salir]"); entrar_codigo(pg, "hijo@ejemplo.com", "Hijo"); moto(pg, presets=False)
+    ir(pg, "inicio"); check(espera_texto(pg, "main", "Nueva versión 2.3"), "el usuario no ve el aviso")
+    pg.click("[data-act^='nube:visto']"); time.sleep(.3); check("Nueva versión 2.3" not in pg.inner_text("main"), "no se cerró")
+    pg.reload(); pg.wait_for_selector("main h1", timeout=15000); time.sleep(1); check("Nueva versión 2.3" not in pg.inner_text("main"), "volvió a salir después de cerrarlo")
+    check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("ADMIN", "AD-04", "Ajustes sin código: precios, días de prueba y modo mantenimiento (el admin sí entra)")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"]}))
+    entrar_codigo(pg, "jefe@ejemplo.com", "Jefe"); moto(pg, presets=False); ir(pg, "admin")
+    pg.wait_for_selector("#ajMes"); pg.fill("#ajMes", "5900"); pg.fill("#ajAnio", "49900"); pg.fill("#ajPrueba", "14")
+    pg.check("#ajMant"); pg.click("[data-act='nube:ajguardar']"); check(espera_texto(pg, "main .msg", "Ajustes guardados"), "no guardó")
+    ir(pg, "pro"); t = pg.inner_text("main"); check("$5.900" in t and "$49.900" in t and "Probar 14 días gratis" in t and "Ahorra 30%" in t, t[:600])
+    check("En mantenimiento" not in t, "el admin quedó bloqueado")
+    ctx2 = b.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
+    estado = pg.evaluate("localStorage.getItem('__fakeNube')")
+    ctx.close()
+    ctx, pg = con_nube(b, "if(!sessionStorage.getItem('m')){sessionStorage.setItem('m',1);const d=JSON.parse(" + __import__("json").dumps(estado) + ");d.ses=null;localStorage.setItem('__fakeNube',JSON.stringify(d))}")
+    check(espera_texto(pg, "main", "En mantenimiento"), "el usuario no ve el mantenimiento")
+    ctx2.close(); check(not pg._errs, pg._errs); ctx.close()
 
 
 # =====================================================================
