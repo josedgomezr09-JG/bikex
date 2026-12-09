@@ -1,9 +1,9 @@
 // Service worker: funciona sin internet y abre la app al tocar una notificación
-const CACHE = 'vehix-v9';
+const CACHE = 'vehix-v10';
 const ARCHIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './logo.png', './logo-64.png', './config.js', './nube.js', './terminos.html', './privacidad.html'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS.map(u => new Request(u, { cache: 'reload' })))));
   self.skipWaiting();
 });
 self.addEventListener('activate', e => {
@@ -12,9 +12,11 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  const propio = new URL(e.request.url).origin === location.origin;
   e.respondWith(
-    fetch(e.request).then(r => {
-      if (new URL(e.request.url).origin === location.origin) {
+    // Archivos de la app: siempre pregunta al servidor si hay versión nueva (no usa la caché vieja del navegador)
+    fetch(propio ? new Request(e.request, { cache: 'no-cache' }) : e.request).then(r => {
+      if (propio && r.ok) {
         const copia = r.clone();
         caches.open(CACHE).then(c => c.put(e.request, copia));
       }
