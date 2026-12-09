@@ -1010,33 +1010,85 @@ def _(b):
 
 
 
-FAKE_SB = """window.__sb={otp:null,inv:null,ups:[]};window.supabase={createClient:()=>{let ses=null;const q=t=>({select:()=>({eq:()=>({maybeSingle:async()=>t==='suscripciones'?(ses?{data:{estado:'authorized',plan:'anio',pro_hasta:'2099-01-31'}}:{data:null}):{data:null}})}),upsert:async r=>{__sb.ups.push(r);return {}}});
+FAKE_SB = """(()=>{const K='__fakeNube',L=()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return {}}},G=d=>localStorage.setItem(K,JSON.stringify(d));
+window.__sb={get db(){return L()},inv:null,otp:null};
+window.supabase={createClient:()=>{const d0=L();let ses=d0.ses||null;const guardaSes=()=>{const d=L();d.ses=ses;G(d)};
+ const q=t=>({select:()=>({eq:(_c,uid)=>({maybeSingle:async()=>{const d=L();if(t==='suscripciones')return {data:(d.pro||{})[uid]||null};const r=(d.resp||{})[uid];return {data:r?{datos:r,updated_at:new Date().toISOString()}:null}}})}),
+  upsert:async r=>{const d=L();d.resp=d.resp||{};d.resp[r.user_id]=r.datos;d.subidas=(d.subidas||0)+1;G(d);return {}}});
  return {auth:{getSession:async()=>({data:{session:ses}}),onAuthStateChange(){},signInWithOtp:async a=>{__sb.otp=a.email;return {}},
-  verifyOtp:async a=>a.token==='123456'?(ses={user:{id:'u1',email:a.email}},{data:{session:ses}}):{error:{message:'x'}},signOut:async()=>{ses=null}},
-  from:q,functions:{invoke:async(n,o)=>{__sb.inv=[n,o.body];return {data:{init_point:location.origin+'/?pagado'}}}}}}};"""
+  verifyOtp:async a=>a.token==='123456'?(ses={user:{id:'u-'+a.email,email:a.email}},guardaSes(),{data:{session:ses}}):{error:{message:'x'}},signOut:async()=>{ses=null;guardaSes()}},
+  from:q,functions:{invoke:async(n,o)=>{__sb.inv=[n,o.body];return {data:{init_point:location.origin+'/?pagado'}}}}}}};})();"""
+CFG_JS = "window.VEHIX_CFG={supabaseUrl:'https://x.supabase.co',supabaseAnonKey:'k'}"
 
 
-@caso("PRO", "PRO-06", "Nube (Supabase simulado): código al correo, pago abre Mercado Pago y el estado Pro llega del servidor")
+def con_nube(b, antes=None):
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
+    ctx.set_default_timeout(8000)
+    ctx.route("**/fonts.{googleapis,gstatic}.com/**", lambda r: r.abort())
+    ctx.route("https://cdnjs.cloudflare.com/**", lambda r: r.fulfill(path=LIBS[r.request.url.rsplit("/", 1)[1]], content_type="application/javascript") if r.request.url.rsplit("/", 1)[1] in LIBS else r.abort())
+    ctx.route("**/config.js", lambda r: r.fulfill(body=CFG_JS, content_type="application/javascript"))
+    ctx.route("https://cdn.jsdelivr.net/**", lambda r: r.fulfill(body=FAKE_SB, content_type="application/javascript"))
+    if antes: ctx.add_init_script(antes)
+    pg = ctx.new_page(); pg._errs = []
+    pg.on("pageerror", lambda e: pg._errs.append(str(e)))
+    pg.goto(BASE + "?test"); return ctx, pg
+
+
+def entrar_codigo(pg, correo, nombre=None, en="main"):
+    pg.wait_for_selector(f"{en} #nbCorreo"); pg.fill(f"{en} #nbCorreo", correo)
+    if nombre: pg.fill("#nbNombre", nombre)
+    pg.click(f"{en} [data-act='nube:enviar']"); pg.wait_for_selector(f"{en} #nbCod")
+    pg.fill("#nbCod", "123456"); pg.click("[data-act='nube:verificar']")
+
+
+@caso("NUBE", "NB-01", "Cuenta con código al correo: crea la cuenta, guarda en la nube, al salir limpia el teléfono y al volver trae todo")
 def _(b):
     if not PWA: raise Fallo("OMITIDA")
-    ctx, pg = nueva(b)
-    ctx.route("**/config.js", lambda r: r.fulfill(body="window.VEHIX_CFG={supabaseUrl:'https://x.supabase.co',supabaseAnonKey:'k'}", content_type="application/javascript"))
-    ctx.route("https://cdn.jsdelivr.net/**", lambda r: r.fulfill(body=FAKE_SB, content_type="application/javascript"))
-    registrar(pg); moto(pg, presets=False); ir(pg, "pro")
-    pg.wait_for_selector("#nbCorreo"); check(pg.input_value("#nbCorreo") == CORREO, "no propone el correo")
-    pg.click("[data-act='suscribir:mes']"); check(espera_texto(pg, "main", "Primero conecta tu correo"), "dejó pagar sin cuenta")
-    pg.click("[data-act='nube:enviar']"); pg.wait_for_selector("#nbCod")
-    check(pg.evaluate("__sb.otp") == CORREO, "no envió el código")
-    pg.fill("#nbCod", "000000"); pg.click("[data-act='nube:verificar']"); check(espera_texto(pg, "main", "Código incorrecto"), "aceptó código malo")
-    pg.fill("#nbCod", "123456"); pg.click("[data-act='nube:verificar']"); check(espera_texto(pg, "main", "Conectado como " + CORREO), "no conectó")
-    check(espera_texto(pg, "main", "Eres Pro hasta el"), "no tomó el estado Pro del servidor")
+    ctx, pg = con_nube(b)
+    check(pg.locator("#lPw").count() == 0, "pide contraseña")
+    pg.wait_for_selector("#nbCorreo"); pg.fill("#nbCorreo", "malo"); pg.click("[data-act='nube:enviar']")
+    check(espera_texto(pg, ".msg", "correo válido"), "aceptó correo inválido")
+    pg.fill("#nbCorreo", "andres@ejemplo.com"); pg.fill("#nbNombre", "Andrés"); pg.click("[data-act='nube:enviar']"); pg.wait_for_selector("#nbCod")
+    pg.fill("#nbCod", "111111"); pg.click("[data-act='nube:verificar']"); check(espera_texto(pg, ".msg", "incorrecto"), "aceptó código malo")
+    pg.fill("#nbCod", "123456"); pg.click("[data-act='nube:verificar']")
+    moto(pg, presets=False); tanquear(pg, 10000, 20000, 2)
+    pg.wait_for_function("(window.__sb.db.resp||{})['u-andres@ejemplo.com']?.vehs?.[0]?.tanq?.length===1", timeout=8000)
+    ir(pg, "cuenta"); pg.click("[data-act=salir]"); pg.wait_for_selector("#nbCorreo")
+    check(pg.evaluate("localStorage.getItem('motoApp2')") is None, "dejó los datos en el teléfono")
+    entrar_codigo(pg, "andres@ejemplo.com")
+    pg.wait_for_function("window.__moto.S.tanq.length===1", timeout=8000)
+    check(S(pg)["cuenta"]["nombre"] == "Andrés", S(pg)["cuenta"])
+    ir(pg, "cuenta"); pg.click("[data-act=salir]"); entrar_codigo(pg, "laura@ejemplo.com", "Laura")
+    pg.wait_for_selector("#mMar", timeout=8000)
+    check(not S(pg)["vehs"], "Laura vio datos de Andrés")
+    check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("NUBE", "NB-02", "Quien ya usaba VehiX en el teléfono conecta su correo y sus datos suben a su cuenta sin perder nada")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    previo = {"v": 3, "ts": 1, "cuenta": {"nombre": "Carlos", "usuario": "3001234567", "correo": "", "celular": "3001234567", "salt": "s", "hash": "h"},
+              "act": "v1", "vehs": [{"id": "v1", "ficha": {"tipo": "moto", "marca": "Yamaha", "modelo": "FZ", "km": 5000}, "items": [], "hist": [], "tanq": [], "lujos": []}]}
+    import json as _j
+    ctx, pg = con_nube(b, "if(!sessionStorage.getItem('x')){sessionStorage.setItem('x',1);localStorage.setItem('motoApp2'," + _j.dumps(_j.dumps(previo)) + ");localStorage.setItem('motoSes','3001234567')}")
+    pg.wait_for_selector("main"); ir(pg, "cuenta")
+    check(espera_texto(pg, "main", "Guarda tus datos en tu cuenta"), "no ofrece la nube")
+    entrar_codigo(pg, "carlos@ejemplo.com")
+    pg.wait_for_function("(window.__sb.db.resp||{})['u-carlos@ejemplo.com']?.vehs?.[0]?.ficha?.marca==='Yamaha'", timeout=8000)
+    c = S(pg)["cuenta"]; check(c["nombre"] == "Carlos" and c["correo"] == "carlos@ejemplo.com" and c.get("nube"), c)
+    check(len(S(pg)["vehs"]) == 1, "perdió el vehículo"); check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("PRO", "PRO-06", "Pro con la nube: el pago abre Mercado Pago y el estado Pro llega del servidor")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = con_nube(b, "if(!sessionStorage.getItem('y')){sessionStorage.setItem('y',1);localStorage.setItem('__fakeNube',JSON.stringify({pro:{'u-ana@ejemplo.com':{estado:'authorized',plan:'anio',pro_hasta:'2099-01-31'}}}))}")
+    entrar_codigo(pg, "ana@ejemplo.com", "Ana"); moto(pg, presets=False)
+    ir(pg, "pro"); check(espera_texto(pg, "main", "Eres Pro hasta el"), "no tomó el estado Pro del servidor")
     check(S(pg)["cuenta"]["proHasta"] == "2099-01-31", "proHasta")
-    ir(pg, "tanqueos"); tanquear(pg, 10000, 20000, 2)
-    pg.wait_for_function("__sb.ups.length>0", timeout=8000); check("vehs" in pg.evaluate("__sb.ups[0].datos"), "copia sin vehículos")
-    ir(pg, "pro"); pg.wait_for_selector("[data-act='suscribir:anio']")
     with pg.expect_navigation(): pg.click("[data-act='suscribir:anio']")
-    check("pagado" in pg.url and pg.evaluate("1") == 1, pg.url)
-    ctx.close()
+    check("pagado" in pg.url, pg.url); ctx.close()
+
 
 # =====================================================================
 def main():

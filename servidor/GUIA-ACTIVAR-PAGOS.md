@@ -1,7 +1,14 @@
-# Activar VehiX Pro con pagos reales (Mercado Pago + Supabase)
+# Activar la nube y los pagos de VehiX (Supabase + Mercado Pago)
 
-Mientras no hagas esto, la app funciona normal: la prueba gratis de 7 días desbloquea las funciones Pro
-y los botones de pago dicen "Los pagos se activan muy pronto".
+Mientras no hagas esto, la app funciona normal en cada teléfono: la prueba gratis de 7 días desbloquea
+las funciones Pro y los botones de pago dicen "Los pagos se activan muy pronto".
+
+Al activarlo:
+- Todos (gratis) entran con su **correo y un código de 6 dígitos**, sin contraseña.
+- Los datos de cada persona se guardan en **su cuenta** y se recuperan en cualquier teléfono.
+- Al cerrar sesión el teléfono queda limpio para otra persona de la familia.
+- Quien ya usaba VehiX en su teléfono ve en **Cuenta** el botón para guardar sus datos en la nube.
+- VehiX Pro (pago) incluye las gráficas, el PDF y las fotos de facturas.
 
 **Nunca le envíes a nadie (ni a Claude) tus contraseñas, tu Access Token de Mercado Pago ni la
 `service_role key` de Supabase.** Esas claves solo se pegan en los paneles que se indican abajo.
@@ -22,12 +29,22 @@ y los botones de pago dicen "Los pagos se activan muy pronto".
 
 1. Crea una cuenta gratis en supabase.com → **New project** (región: São Paulo, la más cercana).
 2. **SQL Editor** → New query → pega todo el archivo `supabase/esquema.sql` → **Run**.
-3. **Authentication → Email Templates → Magic Link**: cambia el texto para que muestre el código:
+3. **Correos gratis** (el correo que trae Supabase solo envía a los miembros de tu equipo, no a tus usuarios):
+   - **Opción gratis para empezar: un Gmail solo para VehiX** (ej. vehix.app@gmail.com, hasta ~500 correos al día).
+     En ese Gmail activa la verificación en 2 pasos → myaccount.google.com/apppasswords → crea una
+     "contraseña de aplicación" llamada Supabase (16 letras). No es tu contraseña normal.
+   - En Supabase → **Authentication → Emails → SMTP Settings** → Enable custom SMTP:
+     Host `smtp.gmail.com`, Puerto `465`, Usuario = ese Gmail, Contraseña = la contraseña de aplicación,
+     Remitente = ese Gmail, Nombre `VehiX`.
+   - En **Authentication → Rate Limits** sube "emails por hora" a 100.
+   - Cuando tengas muchos usuarios, cambia a Resend (3.000 correos gratis al mes) con un dominio propio.
+4. **Authentication → Email Templates → Magic Link** (y también **Confirm signup**): cambia el texto para que muestre el código:
    ```
    <h2>Tu código de VehiX</h2>
    <p>Escribe este código en la app: <b>{{ .Token }}</b></p>
    ```
-4. **Project Settings → API**: copia **Project URL** y la **anon public key** (estas dos sí son públicas).
+5. **Authentication → Providers → Email**: deja activado Email y en "Email OTP Length" deja 6.
+6. **Project Settings → API**: copia **Project URL** y la **anon public key** (estas dos sí son públicas).
 
 ## 3. Subir el servidor de pagos (2 funciones)
 
@@ -65,7 +82,7 @@ window.VEHIX_CFG = {
 };
 ```
 
-Commit. En unos minutos, la pantalla **VehiX Pro** mostrará "Tu cuenta VehiX Pro" (código al correo)
+Commit. En unos minutos la app pedirá el correo y el código para entrar, guardará los datos en la nube
 y los botones de pago abrirán Mercado Pago. Cuando el pago se aprueba, el webhook marca al usuario como
 Pro y la app lo detecta sola.
 
@@ -88,4 +105,4 @@ App (botón Suscribirme) ─► función crear-suscripcion ─► Mercado Pago c
 - La suscripción queda ligada al usuario con `external_reference = id del usuario`.
 - Cada cobro aprobado extiende `pro_hasta` hasta el siguiente cobro + 3 días de gracia.
 - Si cancela, sigue siendo Pro hasta el final de lo que ya pagó.
-- La copia en la nube solo se guarda si `pro_hasta` está vigente (lo controla la base de datos, no la app).
+- Cada usuario solo puede leer y guardar sus propios datos (lo controla la base de datos, no la app).
