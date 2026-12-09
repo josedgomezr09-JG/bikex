@@ -32,3 +32,11 @@ create policy "actualizar mi respaldo" on public.respaldos for update using (aut
 -- Límite de tamaño por copia (500 KB) para cuidar el plan gratis.
 alter table public.respaldos drop constraint if exists respaldo_tamano;
 alter table public.respaldos add constraint respaldo_tamano check (pg_column_size(datos) < 512000);
+
+-- 3) Permisos para la app (por si "Grant API access to new tables" quedó apagado).
+--    La seguridad real la ponen las reglas RLS de arriba: cada usuario solo ve lo suyo.
+grant usage on schema public to anon, authenticated;
+grant select on public.suscripciones to authenticated;
+grant select, insert, update on public.respaldos to authenticated;
+grant all on public.suscripciones, public.respaldos to service_role;
+grant execute on function public.es_pro(uuid) to authenticated;
