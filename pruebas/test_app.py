@@ -1172,6 +1172,16 @@ def _(b):
     ctx2.close(); check(not pg._errs, pg._errs); ctx.close()
 
 
+
+@caso("NUBE", "NB-03", "En 'Registra tu vehículo' se puede volver atrás y entrar con otra cuenta")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = con_nube(b)
+    entrar_codigo(pg, "equivocado@ejemplo.com", "Otro"); pg.wait_for_selector("#mMar")
+    pg.click("text=← Volver · entrar con otra cuenta"); pg.wait_for_selector("#nbCorreo")
+    entrar_codigo(pg, "bueno@ejemplo.com", "Bueno"); pg.wait_for_selector("#mMar")
+    check(S(pg)["cuenta"]["correo"] == "bueno@ejemplo.com", S(pg)["cuenta"]); check(not pg._errs, pg._errs); ctx.close()
+
 # =====================================================================
 def main():
     with sync_playwright() as p:
