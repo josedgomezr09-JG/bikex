@@ -1315,7 +1315,7 @@ def _(b):
     check(pg.locator(".menuCaja").count() == 0 and pg.locator("header [data-act=menu]").is_visible(), "no hay botón de menú")
     check(not pg.locator(".bnav").is_visible(), "sigue la barra fija")
     pg.click("header [data-act=menu]"); pg.wait_for_selector(".menuCaja")
-    n = pg.locator(".menuCaja a").count(); check(n == 9, f"el menú tiene {n} enlaces")
+    n = pg.locator(".menuCaja a").count(); check(n == 10, f"el menú tiene {n} enlaces (9 secciones + Reportar un problema)")
     check(pg.get_attribute("header [data-act=menu]", "aria-expanded") == "true", "aria-expanded")
     pg.click(".menuFondo", position={"x": 370, "y": 400}); pg.wait_for_selector(".menuCaja", state="detached")
     pg.click("header [data-act=menu]"); pg.keyboard.press("Escape"); pg.wait_for_selector(".menuCaja", state="detached")
