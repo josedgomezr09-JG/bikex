@@ -282,8 +282,10 @@
       const pest = (m, t) => `<button type="button" role="tab" aria-selected="${st.modo === m}" data-act="nube:modo|${m}" style="flex:1;min-height:44px;border-radius:12px;font-weight:700;${st.modo === m ? 'background:var(--acc2);color:#fff;border-color:var(--acc2)' : ''}">${t}</button>`;
       const tabs = `<div role="tablist" aria-label="Entrar o crear cuenta" style="display:flex;gap:8px">${pest('entrar', 'Iniciar sesión')}${pest('registro', 'Registrarme')}</div>`;
       const correo = `<label>Correo electrónico<input id="nbCorreo" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="tucorreo@ejemplo.com" value="${esc(st.correo || app()?.correo() || '')}"></label>`;
-      if (reg) return `${tabs}<h1>Crea tu cuenta</h1><p class="mut" style="margin-top:-6px">Es gratis. Te enviamos un código a tu correo para confirmarlo y luego creas tu contraseña.</p>
-        <label>Tu nombre<input id="nbNombre" autocomplete="name" value="${esc(st.nombre)}"></label>${correo}
+      if (reg) return `${tabs}<h1>Crea tu cuenta</h1><p class="mut" style="margin-top:-6px">Es gratis. Al tocar Crear cuenta te enviamos un código a tu correo para verificarlo.</p>
+        <label>Tu nombre<input id="nbNombre" autocomplete="name" value="${esc(st.nombre)}"></label>${correo.replace('Correo electrónico', 'Correo electrónico (será tu usuario)')}
+        <label>Contraseña (mínimo 6)<input id="nbR1" type="password" autocomplete="new-password"></label>
+        <label>Repite la contraseña<input id="nbR2" type="password" autocomplete="new-password"></label>
         <button class="pri" data-act="nube:enviar"${st.ocupado ? ' disabled' : ''}>Crear cuenta</button>${msg}${legal}`;
       if (codigo) return `${tabs}<h1>${st.recuperar ? 'Recupera tu contraseña' : 'Entrar con código'}</h1><p class="mut" style="margin-top:-6px">${st.recuperar ? 'Te enviamos un código a tu correo y luego creas una contraseña nueva.' : 'Para la primera vez en este teléfono. Después de entrar creas tu contraseña.'}</p>
         ${correo}<button class="pri" data-act="nube:enviar"${st.ocupado ? ' disabled' : ''}>Enviarme el código</button>${msg}
@@ -472,6 +474,12 @@
           if (document.querySelector('#nbNombre')) st.nombre = val('#nbNombre'); if (document.querySelector('#nbCorreo')) st.correo = c;   // no borrar lo escrito si hay un error
           if (reg && !yaUsa && !st.esperandoCodigo && !val('#nbNombre')) return avisoSuave('Escribe tu nombre.');
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) return avisoSuave('Escribe un correo válido.');
+          if (reg && !yaUsa && !st.esperandoCodigo) {   // registro: la contraseña se pide aquí y se guarda al verificar el código
+            const p1 = document.querySelector('#nbR1')?.value || '', p2 = document.querySelector('#nbR2')?.value || '';
+            if (p1.length < 6) return avisoSuave('La contraseña debe tener mínimo 6 caracteres.');
+            if (p1 !== p2) return avisoSuave('Las contraseñas no coinciden.');
+            st.pwPend = p1;
+          }
           st.correo = c; st.nombre = val('#nbNombre') || st.nombre; st.ocupado = true; aviso('Enviando el código…');
           const { error } = await sb.auth.signInWithOtp({ email: c, options: { shouldCreateUser: reg } });
           st.ocupado = false;
@@ -487,7 +495,13 @@
           st.ocupado = false;
           if (error || !data.session) return aviso('Código incorrecto o vencido. Pide otro.');
           st.sesion = data.session; st.esperandoCodigo = false; st.msg = '';
-          if (!st.conectando) { st.paso = 'clave'; return pintar(); }   // primera vez: crea su contraseña
+          if (st.pwPend) {   // registro: guarda la contraseña que escribió al crear la cuenta
+            const { error: e2 } = await sb.auth.updateUser({ password: st.pwPend });
+            st.pwPend = '';
+            if (e2) { st.paso = 'clave'; return aviso('Tu correo quedó verificado, pero no se guardó la contraseña. Escríbela otra vez.'); }
+            return terminarEntrada();
+          }
+          if (!st.conectando) { st.paso = 'clave'; return pintar(); }   // entró con código: crea o confirma su contraseña
           return terminarEntrada();
         }
         if (k === 'crearclave') {
@@ -500,7 +514,7 @@
           if (error) return aviso('No se pudo guardar la contraseña: ' + error.message);
           st.paso = ''; st.recuperar = false; return terminarEntrada();
         }
-        if (k === 'otro') { st.esperandoCodigo = false; st.msg = ''; return pintar(); }
+        if (k === 'otro') { st.esperandoCodigo = false; st.pwPend = ''; st.msg = ''; return pintar(); }
       } catch (e) { st.ocupado = false; aviso('Sin conexión. Intenta de nuevo.'); }
     },
     // Cerrar sesión: guarda en la nube y deja este teléfono limpio para otra persona
