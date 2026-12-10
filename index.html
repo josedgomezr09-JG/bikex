@@ -643,7 +643,8 @@ function alHtml(a){
  return `<div class="al ${a.st}"><span style="color:${a.st==='bad'?'var(--bad)':a.st==='warn'?'var(--warn)':'var(--mut)'}">${ic(a.icon)}</span><div><div class="t">${esc(a.t)}</div><div class="s">${esc(a.s)}</div></div><button data-act="${esc(a.act)}">${a.btn}</button></div>`;
 }
 function vInicio(L,A){
- const cnt={ok:0,warn:0,bad:0};L.forEach(x=>cnt[x.st]++);
+ // cuenta piezas y documentos (SOAT, técnico-mecánica) para que coincida con las alertas
+ const cnt={ok:0,warn:0,bad:0};L.forEach(x=>cnt[x.st]++);['soat','tecno'].forEach(k=>{const e=docEstado(S.moto[k]);if(e)cnt[e.st]++});
  const prox=L.slice(0,3);
  return `${window.vehixNube?vehixNube.avisosHTML():''}<h1>Hola, ${esc(S.cuenta.nombre.split(' ')[0])}</h1>
  <p class="mut" style="margin:4px 0 0">${esc([S.moto.marca,S.moto.modelo].filter(Boolean).join(' '))}${S.moto.placa?' · '+esc(S.moto.placa):''}</p>

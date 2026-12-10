@@ -1316,6 +1316,17 @@ def _(b):
     check("Tanqueos" in pg.locator("main h1").inner_text(), pg.locator("main h1").inner_text())
     sin_errores(pg); ctx.close()
 
+
+@caso("ALER", "AL-DOC", "Los contadores de Inicio incluyen SOAT y técnico-mecánica vencidos y coinciden con la alerta del menú")
+def _(b):
+    ctx, pg = listo(b, presets=False)
+    pg.evaluate("()=>{const s=window.__moto.S;s.moto.soat='" + fecha(-34) + "';s.moto.tecno='" + fecha(-34) + "';window.__moto.render()}")
+    ir(pg, "inicio"); t = pg.inner_text(".sum")
+    check("2 vencidos" in t, t); check(pg.inner_text("header [data-act=menu] .badge") == "2", "el menú no dice 2")
+    pg.evaluate("()=>{const s=window.__moto.S;s.moto.soat='" + fecha(10) + "';s.moto.tecno='" + fecha(200) + "';window.__moto.render()}")
+    ir(pg, "inicio"); t = pg.inner_text(".sum"); check("0 vencidos" in t and "1 pronto" in t and "1 al día" in t, t)
+    sin_errores(pg); ctx.close()
+
 # =====================================================================
 def main():
     with sync_playwright() as p:
