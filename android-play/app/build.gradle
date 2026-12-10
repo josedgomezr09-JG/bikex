@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'co.vehix.app'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'co.vehix.app'
+        minSdk 24
+        targetSdk 36
+        versionCode 3
+        versionName '3.0'
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Se firma después con la llave de VehiX (no se guarda en GitHub)
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
