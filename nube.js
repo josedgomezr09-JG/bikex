@@ -205,7 +205,7 @@
       <h2>Ajustes de la app</h2>
       <div class="card" style="display:grid;gap:10px">
         <div class="row" style="gap:10px;flex-wrap:nowrap"><label style="flex:1">Precio mensual<input id="ajMes" type="number" inputmode="numeric" min="0" value="${aj.precio_mes ?? 4900}"></label><label style="flex:1">Precio anual<input id="ajAnio" type="number" inputmode="numeric" min="0" value="${aj.precio_anio ?? 39900}"></label></div>
-        <label>Días de prueba gratis<input id="ajPrueba" type="number" inputmode="numeric" min="0" max="60" value="${aj.prueba_dias ?? 7}"></label>
+        <label>Días de prueba gratis<input id="ajPrueba" type="number" inputmode="numeric" min="0" max="60" value="${aj.prueba_dias ?? 30}"></label>
         <label style="display:flex;gap:10px;align-items:center"><input id="ajPagos" type="checkbox" ${aj.pagos ? 'checked' : ''} style="width:24px;height:24px"> Pagos con Mercado Pago encendidos</label>
         <label style="display:flex;gap:10px;align-items:center"><input id="ajMant" type="checkbox" ${aj.mantenimiento ? 'checked' : ''} style="width:24px;height:24px"> App en mantenimiento (solo tú puedes entrar)</label>
         <label>Mensaje de mantenimiento<input id="ajMsg" maxlength="200" value="${esc(aj.mensaje_mant || '')}"></label>

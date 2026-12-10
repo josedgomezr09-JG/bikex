@@ -493,6 +493,7 @@ const uso=n=>{try{window.dispatchEvent(new CustomEvent('vehix:uso',{detail:n}))}
 function aplicarAjustes(a){if(!a)return;PRO.mes=+a.precio_mes||PRO.mes;PRO.anio=+a.precio_anio||PRO.anio;PRO.prueba=a.prueba_dias==null?PRO.prueba:+a.prueba_dias;CFG.pagos=!!a.pagos;
  if(['normal','gratis','apagado'].includes(a.pro_modo))PRO.modo=a.pro_modo;if(a.pro_funciones&&typeof a.pro_funciones==='object')PRO.f={...PRO.f,...a.pro_funciones};
  if(cargado&&location.hash==='#pro'&&PRO.modo==='apagado')location.hash='inicio'}
+const durPrueba=()=>PRO.prueba===30?'1 mes':PRO.prueba%30===0?(PRO.prueba/30)+' meses':PRO.prueba+' días'; // texto de la prueba gratis
 const funcion=k=>PRO.modo!=='apagado'&&PRO.f[k]!==false; // la función existe en la app (aunque esté bloqueada por Pro)
 window.vehixApp={aplicarAjustes,entrarNube,cambiarA,nombre:()=>(S.cuenta&&S.cuenta.nombre)||'',salirLocal,traerNube,ts:()=>S.ts||0,sesion:()=>sesion&&!!S.cuenta,render:()=>render(),datos:()=>datos(),proInfo:()=>proInfo(),correo:()=>(S&&S.cuenta&&S.cuenta.correo)||'',setPro,restaurar(N){if(!N||!Array.isArray(N.vehs)||!N.vehs.length)throw new Error('respaldo inválido');S.vehs=N.vehs;S.act=N.act;normalizar();save()}};
 const proTag='<span class="tag pro">PRO</span>';
@@ -571,7 +572,7 @@ function vPro(){
  <div class="vlist" style="margin-top:16px">${ben.map(([i,t,s,pr])=>`<div class="vit" style="cursor:default"><span style="font-size:26px" aria-hidden="true">${i}</span><span><b>${t}</b>${pr?' <span class="tag info">Muy pronto</span>':''}<br><span class="sm mut">${s}</span></span><span></span></div>`).join('')}</div>
  ${PRO.modo==='gratis'?'':`<div class="planes"><button class="plan" data-act="suscribir:mes"><span class="sm mut">Mensual</span><b>${cop(PRO.mes)}</b><span class="sm mut">al mes</span></button>
  <button class="plan on" data-act="suscribir:anio">${PRO.anio<PRO.mes*12?`<span class="tag ok">Ahorra ${Math.round((1-PRO.anio/(PRO.mes*12))*100)}%</span>`:''}<span class="sm mut">Anual</span><b>${cop(PRO.anio)}</b><span class="sm mut">al año · ${cop(PRO.anio/12)} al mes</span></button></div>
- ${!c.pruebaUsada&&!p&&PRO.prueba>0?`<button class="pri" style="width:100%;margin-top:12px" data-act="prueba">Probar ${PRO.prueba} días gratis</button>`:''}`}
+ ${!c.pruebaUsada&&!p&&PRO.prueba>0?`<button class="pri" style="width:100%;margin-top:12px" data-act="prueba">Probar ${durPrueba()} gratis</button>`:''}`}
  <div class="msg" style="margin-top:10px">${esc(msgs.pro||'')}</div>
  ${window.vehixNube?vehixNube.html():''}
  <p class="sm mut" style="text-align:center">Pago seguro con Mercado Pago. Cancela cuando quieras. Al suscribirte aceptas los <a href="terminos.html">Términos</a> y la <a href="privacidad.html">Política de privacidad</a>.</p>`;
@@ -840,7 +841,7 @@ document.addEventListener('click',async e=>{
  if(k==='foto'){const d=await fotoGet(id).catch(()=>null);return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Factura"><div class="dlg"><h2 style="margin:0">Factura</h2>${d?`<img src="${esc(d)}" alt="Foto de la factura" style="width:100%;border-radius:12px">`:'<p class="mut">La foto no está en este teléfono.</p>'}<div class="acts"><button class="ghost" data-act="cerrar">Cerrar</button></div></div></div>`,'foto')}
  if(k==='nube'){if(window.vehixNube)await vehixNube.accion(id);return}
  if(k==='prueba'){if(S.cuenta.pruebaUsada)return;uso('prueba');S.cuenta.pruebaHasta=sumarDias(hoy(),PRO.prueba);S.cuenta.pruebaUsada=true;msgs.pro='¡Listo! Tienes VehiX Pro gratis hasta el '+fF(S.cuenta.pruebaHasta)+'.';return save()}
- if(k==='suscribir'){uso('ver_pago_'+id);if(CFG.pagos&&typeof window.vehixIniciarPago==='function')return window.vehixIniciarPago(id);msgs.pro='Los pagos con Mercado Pago se activan muy pronto. Mientras tanto puedes usar la prueba gratis de 7 días.';return render()}
+ if(k==='suscribir'){uso('ver_pago_'+id);if(CFG.pagos&&typeof window.vehixIniciarPago==='function')return window.vehixIniciarPago(id);msgs.pro='Los pagos con Mercado Pago se activan muy pronto. Mientras tanto disfruta tu prueba gratis de '+durPrueba()+'.';return render()}
  if(k==='menu'){menuAb=!menuAb;return render()}
  if(k==='cerrar')return cerrar();
  if(k==='cerrarAviso'){msgs.global='';return render()}

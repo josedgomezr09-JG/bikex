@@ -1,6 +1,6 @@
 # Activar la nube y los pagos de VehiX (Supabase + Mercado Pago)
 
-Mientras no hagas esto, la app funciona normal en cada teléfono: la prueba gratis de 7 días desbloquea
+Mientras no hagas esto, la app funciona normal en cada teléfono: la prueba gratis de 1 mes (30 días) desbloquea
 las funciones Pro y los botones de pago dicen "Los pagos se activan muy pronto".
 
 Al activarlo:
