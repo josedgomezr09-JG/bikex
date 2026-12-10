@@ -1254,6 +1254,51 @@ def _(b):
     pg.click("[data-act='nube:modo|entrar']"); pg.fill("#nbCorreo", "nuevo@ejemplo.com"); pg.click("[data-act='nube:enviar']"); pg.wait_for_selector("#nbCod")
     check(not pg._errs, pg._errs); ctx.close()
 
+
+# =====================================================================
+# LAVADAS
+# =====================================================================
+def lavar(pg, precio, f=None, tipo=None, lugar=""):
+    ir(pg, "lavadas"); pg.click("main [data-act=lavada]"); pg.wait_for_selector("#fLav")
+    if precio is not None: pg.fill("#wPre", str(precio))
+    if f: pg.fill("#wF", f)
+    if tipo: pg.select_option("#wTipo", tipo)
+    if lugar: pg.fill("#wLug", lugar)
+    pg.click("#fLav button.pri")
+
+
+@caso("LAV", "LAV-01", "Lavadas: registrar con precio y día, totales, última lavada y frecuencia")
+def _(b):
+    ctx, pg = listo(b, presets=False)
+    check(pg.locator(".bnav a[href='#lavadas']").count() == 1, "falta la pestaña Lavadas")
+    lavar(pg, None); check(pg.locator(".ov").count() == 1 and S(pg)["lavadas"] == [], "guardó sin precio")
+    pg.click("[data-act=cerrar]")
+    lavar(pg, 10000, fecha(-10), "Lavada sencilla", "Lavadero El Chorro"); lavar(pg, 15000, fecha(-3), "Lavada y polichada")
+    L = S(pg)["lavadas"]; check(len(L) == 2 and {x["precio"] for x in L} == {10000, 15000}, L)
+    t = pg.inner_text("main")
+    check("$25.000" in t and "hace 3 días" in t and "cada 7 días" in t and "Lavadero El Chorro" in t and "Lavada y polichada" in t, t[:800])
+    sin_errores(pg); ctx.close()
+
+
+@caso("LAV", "LAV-02", "Lavadas: editar el precio, borrar con confirmación y cada vehículo tiene las suyas")
+def _(b):
+    ctx, pg = listo(b, presets=False); lavar(pg, 12000, fecha(-1))
+    x = S(pg)["lavadas"][0]; pg.click(f"[data-act='elav:{x['id']}']"); check(pg.input_value("#wPre") == "12000", "no trae el precio")
+    pg.fill("#wPre", "13000"); pg.click("#fLav button.pri"); pg.wait_for_selector(".ov", state="detached")
+    check(S(pg)["lavadas"][0]["precio"] == 13000 and len(S(pg)["lavadas"]) == 1, S(pg)["lavadas"])
+    pg.click(f"[data-act='dellav:{x['id']}']"); check(len(S(pg)["lavadas"]) == 1, "borró sin confirmar")
+    pg.click(f"[data-act='dellav:{x['id']}']"); check(len(S(pg)["lavadas"]) == 0, "no borró")
+    lavar(pg, 9000); agregar_veh(pg, "carro", "Chevrolet", "Onix", 30000); ir(pg, "lavadas"); check(S(pg)["lavadas"] == [] and "Aún no has registrado lavadas" in pg.inner_text("main"), "las lavadas no son por vehículo")
+    check(len([v for v in S(pg)["vehs"] if v.get("lavadas")]) == 1, "se perdió la lavada del primer vehículo")
+    sin_errores(pg); ctx.close()
+
+
+@caso("LAV", "LAV-03", "Las lavadas entran en el resumen de gastos y en el historial en PDF")
+def _(b):
+    ctx, pg = listo(b, presets=False); activar_prueba(pg); lavar(pg, 20000, fecha(0))
+    ir(pg, "historial"); t = pg.inner_text("main"); check("Lavadas" in t and "$20.000" in t, t[:600])
+    sin_errores(pg); ctx.close()
+
 # =====================================================================
 def main():
     with sync_playwright() as p:

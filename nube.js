@@ -51,7 +51,7 @@
       if (!error) { const q = pend(); for (const k in p) { q[k] = (q[k] || 0) - p[k]; if (q[k] <= 0) delete q[k]; } localStorage.setItem(PEND, JSON.stringify(q)); } } catch (e) {}
     enviando = false;
   }
-  const SECC = ['inicio', 'alertas', 'tanqueos', 'piezas', 'lujos', 'historial', 'moto', 'cuenta', 'pro', 'admin'];
+  const SECC = ['inicio', 'alertas', 'tanqueos', 'piezas', 'lujos', 'lavadas', 'historial', 'moto', 'cuenta', 'pro', 'admin'];
   const contarSeccion = () => { const t = location.hash.slice(1) || 'inicio'; if (SECC.includes(t)) contar('sec_' + t); };
   window.addEventListener('vehix:uso', e => contar(String(e.detail || '').slice(0, 32)));
   window.addEventListener('hashchange', contarSeccion);
@@ -101,8 +101,8 @@
       const E = st.est;
       if (!E) return st.estErr ? `<p class="sm mut">Estadísticas: ${esc(st.estErr)}</p>` : '';
       const NOM = { 'iphone-app': '📱 iPhone (app instalada)', 'iphone-web': '📱 iPhone (Safari)', 'android-apk': '🤖 Android (APK)', 'android-app': '🤖 Android (app instalada)', 'android-web': '🤖 Android (navegador)', computador: '💻 Computador', web: '🌐 Web',
-        inicio: 'Inicio', alertas: 'Alertas', tanqueos: 'Tanqueos', piezas: 'Piezas', lujos: 'Lujos', historial: 'Historial', moto: 'Vehículos', cuenta: 'Cuenta', pro: 'VehiX Pro', admin: 'Administrador',
-        abrir: 'Abrir la app', cambio: 'Registrar cambio', tanqueo: 'Registrar tanqueo', lujo: 'Registrar lujo', vehiculo: 'Agregar vehículo', pdf: 'Descargar PDF', prueba: 'Iniciar prueba Pro', 'ver_pago_mes': 'Tocar plan mensual', 'ver_pago_anio': 'Tocar plan anual', moto: 'Vehículos', carro: 'Carros' };
+        inicio: 'Inicio', alertas: 'Alertas', tanqueos: 'Tanqueos', piezas: 'Piezas', lujos: 'Lujos', lavadas: 'Lavadas', historial: 'Historial', moto: 'Vehículos', cuenta: 'Cuenta', pro: 'VehiX Pro', admin: 'Administrador',
+        abrir: 'Abrir la app', cambio: 'Registrar cambio', tanqueo: 'Registrar tanqueo', lujo: 'Registrar lujo', lavada: 'Registrar lavada', vehiculo: 'Agregar vehículo', pdf: 'Descargar PDF', prueba: 'Iniciar prueba Pro', 'ver_pago_mes': 'Tocar plan mensual', 'ver_pago_anio': 'Tocar plan anual', moto: 'Vehículos', carro: 'Carros' };
       const barras = (L, clave) => { const mx = Math.max(1, ...L.map(x => x.n)); return L.length ? `<div style="display:grid;gap:8px">${L.slice(0, 8).map(x => `<div><div class="between sm"><span>${esc(NOM[x[clave]] || x[clave])}</span><b class="num">${x.n}</b></div><div style="height:8px;background:var(--line);border-radius:6px;overflow:hidden"><i style="display:block;height:100%;width:${Math.max(3, x.n / mx * 100)}%;background:var(--acc2)"></i></div></div>`).join('')}</div>` : '<p class="sm mut">Todavía sin datos.</p>'; };
       const col = (L) => { const mx = Math.max(1, ...L.map(x => x.n)); return L.length ? `<div style="display:flex;gap:4px;align-items:flex-end;height:70px;margin-top:8px">${L.map(x => `<i title="${esc(x.d)}: ${x.n}" style="flex:1;background:var(--acc2);border-radius:3px 3px 0 0;height:${Math.max(6, x.n / mx * 100)}%"></i>`).join('')}</div>` : '<p class="sm mut">Todavía sin datos.</p>'; };
       const stat = (t, v) => `<div class="stat"><span class="sm mut">${t}</span><b>${v}</b></div>`;

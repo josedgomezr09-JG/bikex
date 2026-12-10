@@ -113,8 +113,8 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
 textarea{min-height:110px;font:13px "JetBrains Mono",monospace}
 @media(max-width:1060px){nav.tabs a{padding:8px 10px}nav.tabs a>span:not(.badge){display:none}}
 @media(max-width:720px){nav.tabs{display:none}
- .bnav{display:grid;grid-template-columns:repeat(7,1fr);position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(5,7,11,.96);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
- .bnav a{flex-direction:column;gap:2px;font-size:10px;padding:4px 0;min-height:48px;justify-content:center}
+ .bnav{display:grid;grid-template-columns:repeat(8,1fr);position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(5,7,11,.96);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+ .bnav a{flex-direction:column;gap:2px;font-size:9.5px;letter-spacing:-.15px;padding:4px 0;min-height:48px;justify-content:center;min-width:0;white-space:nowrap}
  .bnav .badge{position:absolute;top:0;left:calc(50% + 6px)}
  .hist li{grid-template-columns:minmax(0,1fr) auto}.hist li .d{grid-column:1/-1;font-size:13px;color:var(--mut)}
  .g2{grid-template-columns:1fr}}
@@ -129,6 +129,7 @@ textarea{min-height:110px;font:13px "JetBrains Mono",monospace}
  <symbol id="ic-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
  <symbol id="ic-moto" viewBox="0 0 24 24"><circle cx="5" cy="16" r="3.5"/><circle cx="19" cy="16" r="3.5"/><path d="M5 16l4-6h5l3 6M9 10l-1-3H6M14 10l2-3h3"/></symbol>
  <symbol id="ic-car" viewBox="0 0 24 24"><path d="M3 16v-3l2.2-5.2A2 2 0 0 1 7 6.6h10a2 2 0 0 1 1.8 1.2L21 13v3"/><path d="M3 13h18M5 16v2.5M19 16v2.5"/><circle cx="7.5" cy="16" r="1.4"/><circle cx="16.5" cy="16" r="1.4"/></symbol>
+ <symbol id="ic-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></symbol>
  <symbol id="ic-star" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></symbol>
  <symbol id="ic-fuel" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M4 10h11"/><path d="M15 8l3 3v7a1.5 1.5 0 0 0 3 0V9l-3-3"/></symbol>
  <symbol id="ic-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
@@ -211,22 +212,22 @@ const PRESETS_CARRO=[
 ];
 const TIPO={moto:{n:'Moto',mi:'Mi moto',ic:'moto',em:'🏍️'},carro:{n:'Carro',mi:'Mi carro',ic:'car',em:'🚗'}};
 const tipoDe=f=>TIPO[f&&f.tipo]||TIPO.moto;
-const TABS=[['inicio','Inicio','home'],['alertas','Alertas','bell'],['tanqueos','Tanqueos','fuel'],['piezas','Piezas','wrench'],['lujos','Lujos','star'],['historial','Historial','list'],['moto','Vehículos','car']];
+const TABS=[['inicio','Inicio','home'],['alertas','Alertas','bell'],['tanqueos','Tanqueos','fuel'],['piezas','Piezas','wrench'],['lujos','Lujos','star'],['lavadas','Lavadas','drop'],['historial','Historial','list'],['moto','Vehículos','car']];
 
-const vacio=()=>({v:3,ts:0,cuenta:null,moto:null,items:[],hist:[],tanq:[],lujos:[]});
+const vacio=()=>({v:3,ts:0,cuenta:null,moto:null,items:[],hist:[],tanq:[],lujos:[],lavadas:[]});
 // Varios vehículos: S.vehs guarda todos; S.moto/items/hist/tanq/lujos apuntan al vehículo activo (S.act).
 const vAct=()=>(S.vehs||[]).find(v=>v.id===S.act)||null;
-function enlazar(){const v=vAct();if(!v){S.moto=null;S.items=[];S.hist=[];S.tanq=[];S.lujos=[];return}S.moto=v.ficha;S.items=v.items;S.hist=v.hist;S.tanq=v.tanq;S.lujos=v.lujos}
-function sync(){const v=vAct();if(!v)return;v.ficha=S.moto;v.items=S.items;v.hist=S.hist;v.tanq=S.tanq;v.lujos=S.lujos;if(v.ficha&&!v.ficha.tipo)v.ficha.tipo='moto'}
+function enlazar(){const v=vAct();if(!v){S.moto=null;S.items=[];S.hist=[];S.tanq=[];S.lujos=[];S.lavadas=[];return}S.moto=v.ficha;S.items=v.items;S.hist=v.hist;S.tanq=v.tanq;S.lujos=v.lujos;S.lavadas=v.lavadas}
+function sync(){const v=vAct();if(!v)return;v.ficha=S.moto;v.items=S.items;v.hist=S.hist;v.tanq=S.tanq;v.lujos=S.lujos;v.lavadas=S.lavadas||[];if(v.ficha&&!v.ficha.tipo)v.ficha.tipo='moto'}
 function normalizar(){
  if(!Array.isArray(S.vehs))S.vehs=[];
- if(!S.vehs.length&&S.moto)S.vehs.push({id:'v1',ficha:{tipo:'moto',...S.moto},items:S.items||[],hist:S.hist||[],tanq:S.tanq||[],lujos:S.lujos||[]}); // datos de versiones anteriores (una sola moto)
- S.vehs.forEach(v=>{v.ficha=v.ficha||{};if(!v.ficha.tipo)v.ficha.tipo='moto';['items','hist','tanq','lujos'].forEach(k=>{if(!Array.isArray(v[k]))v[k]=[]})});
+ if(!S.vehs.length&&S.moto)S.vehs.push({id:'v1',ficha:{tipo:'moto',...S.moto},items:S.items||[],hist:S.hist||[],tanq:S.tanq||[],lujos:S.lujos||[],lavadas:[]}); // datos de versiones anteriores (una sola moto)
+ S.vehs.forEach(v=>{v.ficha=v.ficha||{};if(!v.ficha.tipo)v.ficha.tipo='moto';['items','hist','tanq','lujos','lavadas'].forEach(k=>{if(!Array.isArray(v[k]))v[k]=[]})});
  if(!vAct())S.act=S.vehs[0]?S.vehs[0].id:null;
  enlazar();
 }
 const datos=()=>{sync();return {v:3,ts:S.ts,cuenta:S.cuenta,vehs:S.vehs,act:S.act}};
-function nuevoVeh(f,presets){f.kmFecha=f.km==null?'':hoy();const v={id:uid(),ficha:f,items:[],hist:[],tanq:[],lujos:[]};S.vehs.push(v);S.act=v.id;enlazar();if(presets)cargarPresets(f.km,f.tipo);return v}
+function nuevoVeh(f,presets){f.kmFecha=f.km==null?'':hoy();const v={id:uid(),ficha:f,items:[],hist:[],tanq:[],lujos:[],lavadas:[]};S.vehs.push(v);S.act=v.id;enlazar();if(presets)cargarPresets(f.km,f.tipo);return v}
 function alertasDe(v){sync();const a0=S.act;S.act=v.id;enlazar();const A=alertas();S.act=a0;enlazar();return A}
 let S=vacio(),ref=null,modo='local',sesion=false,modal=null,filtro='Todos',msgs={},cargado=false;
 let writing=false,dirty=false,wT=null,remoto=null;
@@ -386,6 +387,38 @@ async function bioVerificar(){
 }
 const icFace='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9v1M15 9v1M12 9v4h-1M9 16c1.6 1.2 4.4 1.2 6 0"/></svg>';
 
+// ---------- lavadas ----------
+const TIPOSLAV=['Lavada sencilla','Lavada completa','Lavada y polichada','Lavada de motor','Otro'];
+function vLavadas(){
+ const L=[...S.lavadas].sort((a,b)=>b.f.localeCompare(a.f)||(b.ts||0)-(a.ts||0));
+ const año=hoy().slice(0,4),mes=hoy().slice(0,7),sum=a=>a.reduce((s,x)=>s+(+x.precio||0),0);
+ const ult=L[0],dias=ult?Math.round((parseF(hoy())-parseF(ult.f))/864e5):null;
+ const cada=L.length>1?Math.round((parseF(L[0].f)-parseF(L[L.length-1].f))/864e5/(L.length-1)):null;
+ const años=[...new Set(L.map(x=>x.f.slice(0,4)))];
+ return `<div class="between"><h1>Lavadas</h1><button class="pri" data-act="lavada">+ Agregar lavada</button></div>
+ <p class="mut">Cada vez que lavas tu vehículo: cuánto pagaste y qué día.</p>
+ ${ult?`<div class="card" style="display:flex;gap:12px;align-items:center;margin-bottom:12px"><span style="font-size:28px" aria-hidden="true">🫧</span><span>Última lavada: <b>${dias===0?'hoy':dias===1?'ayer':'hace '+dias+' días'}</b> (${fF(ult.f)})${cada?`<br><span class="sm mut">La lavas más o menos cada ${cada} día${cada===1?'':'s'}</span>`:''}</span></div>`:''}
+ <div class="stats">
+  <div class="stat"><span class="sm mut">Este mes</span><b>${cop(sum(L.filter(x=>x.f.startsWith(mes))))}</b></div>
+  <div class="stat"><span class="sm mut">Gastado en ${año}</span><b>${cop(sum(L.filter(x=>x.f.startsWith(año))))}</b></div>
+  <div class="stat"><span class="sm mut">Gastado en total</span><b>${cop(sum(L))}</b></div>
+  <div class="stat"><span class="sm mut">Lavadas</span><b>${L.length}${L.length?`<span class="sm mut" style="font-weight:400"> · prom. ${cop(sum(L)/L.length)}</span>`:''}</b></div>
+ </div>
+ ${L.length?años.map(y=>{const Y=L.filter(x=>x.f.startsWith(y));return `<div class="between" style="margin-top:22px"><h2 style="margin:0">${y}</h2><span class="num">${cop(sum(Y))} · ${Y.length} lavada${Y.length===1?'':'s'}</span></div>
+  <ul class="hist" style="margin-top:10px">${Y.map(x=>`<li><span class="d">${fF(x.f)}</span><span><b>${esc(x.tipo||'Lavada')}</b>${x.lugar||x.nota?`<br><span class="sm mut">${esc([x.lugar,x.nota].filter(Boolean).join(' · '))}</span>`:''}</span><span class="k">${cop(x.precio)}</span><span class="row" style="gap:4px;flex-wrap:nowrap"><button class="ghost" data-act="elav:${esc(x.id)}" aria-label="Editar lavada">✎</button><button class="ghost red" data-act="dellav:${esc(x.id)}" aria-label="Borrar lavada">${msgs.dellav===x.id?'¿Borrar?':'✕'}</button></span></li>`).join('')}</ul>`}).join('')
+ :'<div class="empty" style="margin-top:16px">Aún no has registrado lavadas. Toca “+ Agregar lavada” cuando laves tu vehículo.</div>'}`;
+}
+function lavForm(x){
+ const n=!x;x=x||{f:hoy(),precio:'',tipo:'Lavada sencilla',lugar:'',nota:''};
+ return `<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fLav"><h2 style="margin:0">${n?'Agregar lavada':'Editar lavada'}</h2>
+ <div class="g2"><label>Precio ($)<input id="wPre" type="number" inputmode="numeric" min="1" required value="${esc(x.precio)}" placeholder="Ej. 10000"></label>
+ <label>Día de la lavada<input id="wF" type="date" required max="${hoy()}" value="${esc(x.f)}"></label></div>
+ <label>Tipo<select id="wTipo">${TIPOSLAV.map(c=>`<option${x.tipo===c?' selected':''}>${c}</option>`).join('')}</select></label>
+ <label>Lugar (opcional)<input id="wLug" value="${esc(x.lugar||'')}" placeholder="Ej. Lavadero El Chorro"></label>
+ <label>Nota (opcional)<input id="wNo" value="${esc(x.nota||'')}" placeholder="Ej. Incluyó engrase de cadena"></label>
+ <div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`;
+}
+
 // ---------- lujos y accesorios ----------
 const CATL=['Estética','Protección','Comodidad','Iluminación','Tecnología','Sonido','Otro'];
 function vLujos(){
@@ -463,24 +496,24 @@ const campoFoto=(id,actual)=>esPro()?`<label>Foto de la factura (opcional)${actu
 const btnFoto=f=>f?`<button class="ghost" data-act="foto:${esc(f)}" aria-label="Ver factura">🧾</button>`:'';
 // Resumen de gastos
 const MESC=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
-const COLG={mant:'#1769ff',comb:'#f2c230',lujos:'#3ecf74'},NOMG={mant:'Mantenimiento',comb:'Combustible',lujos:'Lujos'};
+const COLG={mant:'#1769ff',comb:'#f2c230',lujos:'#3ecf74',lav:'#00c2d1'},NOMG={mant:'Mantenimiento',comb:'Combustible',lujos:'Lujos',lav:'Lavadas'};
 function datosGastos(){
- const m={},add=(f,c,v)=>{if(!f||!(+v))return;const k=f.slice(0,7);(m[k]=m[k]||{mant:0,comb:0,lujos:0})[c]+=+v};
- S.hist.forEach(x=>add(x.f,'mant',x.costo));S.tanq.forEach(x=>add((x.fh||'').slice(0,10),'comb',x.valor));S.lujos.forEach(x=>add(x.f,'lujos',x.precio));
+ const m={},add=(f,c,v)=>{if(!f||!(+v))return;const k=f.slice(0,7);(m[k]=m[k]||{mant:0,comb:0,lujos:0,lav:0})[c]+=+v};
+ S.hist.forEach(x=>add(x.f,'mant',x.costo));S.tanq.forEach(x=>add((x.fh||'').slice(0,10),'comb',x.valor));S.lujos.forEach(x=>add(x.f,'lujos',x.precio));(S.lavadas||[]).forEach(x=>add(x.f,'lav',x.precio));
  const d=parseF(hoy()),meses=[];for(let i=5;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);meses.push(x.getFullYear()+'-'+pad(x.getMonth()+1))}
- const año=hoy().slice(0,4),tA={mant:0,comb:0,lujos:0},tT={mant:0,comb:0,lujos:0};
+ const año=hoy().slice(0,4),tA={mant:0,comb:0,lujos:0,lav:0},tT={mant:0,comb:0,lujos:0,lav:0};
  Object.entries(m).forEach(([k,v])=>{for(const c in v){tT[c]+=v[c];if(k.startsWith(año))tA[c]+=v[c]}});
  const kms=[...S.hist.map(x=>+x.km),...S.tanq.map(x=>+x.km)].filter(x=>x>0),ini=kms.length?Math.min(...kms):null;
  const rec=ini!=null&&S.moto.km!=null?S.moto.km-ini:0;
  return {m,meses,tA,tT,rec,cxkm:rec>0?(tT.mant+tT.comb)/rec:0};
 }
 function vResumen(){
- const g=datosGastos(),año=hoy().slice(0,4),tot=x=>x.mant+x.comb+x.lujos,cero={mant:0,comb:0,lujos:0};
+ const g=datosGastos(),año=hoy().slice(0,4),tot=x=>x.mant+x.comb+x.lujos+x.lav,cero={mant:0,comb:0,lujos:0,lav:0};
  const vals=g.meses.map(k=>g.m[k]||cero),mx=Math.max(1,...vals.map(tot)),prom=vals.reduce((a,v)=>a+tot(v),0)/6;
  const body=`<div class="stats"><div class="stat"><span class="sm mut">Total ${año}</span><b>${cop(tot(g.tA))}</b></div>
   <div class="stat"><span class="sm mut">Promedio mensual</span><b>${cop(prom)}</b></div>
   <div class="stat"><span class="sm mut">Costo por km</span><b>${g.cxkm?cop(g.cxkm):'—'}</b></div></div>
- <div class="card" style="margin-top:12px"><div class="bars" role="img" aria-label="Gastos de los últimos 6 meses">${vals.map((v,i)=>`<div class="bcol"><span class="bv">${tot(v)?cop(tot(v)/1000).replace('$','$')+'k':''}</span><div class="bstack" style="height:${Math.max(1.5,Math.round(tot(v)/mx*78))}%">${['lujos','comb','mant'].map(c=>v[c]?`<i style="flex:${v[c]};background:${COLG[c]}"></i>`:'').join('')}</div><span class="bl">${MESC[+g.meses[i].slice(5)-1]}</span></div>`).join('')}</div>
+ <div class="card" style="margin-top:12px"><div class="bars" role="img" aria-label="Gastos de los últimos 6 meses">${vals.map((v,i)=>`<div class="bcol"><span class="bv">${tot(v)?cop(tot(v)/1000).replace('$','$')+'k':''}</span><div class="bstack" style="height:${Math.max(1.5,Math.round(tot(v)/mx*78))}%">${['lav','lujos','comb','mant'].map(c=>v[c]?`<i style="flex:${v[c]};background:${COLG[c]}"></i>`:'').join('')}</div><span class="bl">${MESC[+g.meses[i].slice(5)-1]}</span></div>`).join('')}</div>
  <div class="row sm" style="margin-top:12px;gap:14px">${Object.keys(COLG).map(c=>`<span><i class="dot" style="background:${COLG[c]}"></i>${NOMG[c]} ${año}: <b class="num">${cop(g.tA[c])}</b></span>`).join('')}</div></div>
  <p class="sm mut">El costo por km suma mantenimiento y combustible, y lo divide entre los km recorridos desde tu primer registro.</p>`;
  return `<div class="between" style="margin-top:18px"><h2 style="margin:0">Resumen de gastos</h2>${proTag}</div>`+(esPro()?body:`<div class="blur" aria-hidden="true">${body}</div>${candado('Resumen de gastos','Gráfica por mes, costo por kilómetro y totales por tipo de gasto.')}`);
@@ -507,7 +540,7 @@ async function generarPDF(){
  const L=S.items.map(it=>({it,...calc(it)})).sort((a,b)=>b.p-a.p);
  tabla(y,{head:[['Pieza','Último cambio','Se cambia cada','Estado']],body:L.length?L.map(({it,st})=>[it.nombre,(it.ultKm==null?'—':nK(it.ultKm)+' km')+' · '+fF(it.ultFecha),[it.cadaKm?nK(it.cadaKm)+' km':'',it.cadaMeses?it.cadaMeses+' meses':''].filter(Boolean).join(' o '),LBL[st]]):[['Sin piezas registradas','','','']]});
  const g=datosGastos();y=doc.lastAutoTable.finalY+26;titulo('Resumen de gastos registrados',y);
- tabla(y,{head:[['Tipo de gasto','Total']],body:[['Mantenimiento',cop(g.tT.mant)],['Combustible',cop(g.tT.comb)],['Lujos y accesorios',cop(g.tT.lujos)],['Costo por km (mantenimiento + combustible)',g.cxkm?cop(g.cxkm):'—']],columnStyles:{1:{halign:'right'}}});
+ tabla(y,{head:[['Tipo de gasto','Total']],body:[['Mantenimiento',cop(g.tT.mant)],['Combustible',cop(g.tT.comb)],['Lujos y accesorios',cop(g.tT.lujos)],['Lavadas',cop(g.tT.lav)],['Costo por km (mantenimiento + combustible)',g.cxkm?cop(g.cxkm):'—']],columnStyles:{1:{halign:'right'}}});
  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(130);doc.text(`VehiX · ${nom} · página ${i} de ${n}`,40,Hh-20)}
  return {doc,nombre:`Historial-VehiX-${(nom||'vehiculo').replace(/[^0-9A-Za-zÁÉÍÓÚáéíóúÑñ]+/g,'-')}.pdf`};
 }
@@ -533,7 +566,7 @@ function vPro(){
 
 // ---------- vistas de acceso ----------
 function vAuth(){
- if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v2.6 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
+ if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v2.7 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
  const reg=!S.cuenta;
  return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">
  <h1>${reg?'Crea tu cuenta':'Iniciar sesión'}</h1>
@@ -553,7 +586,7 @@ function vAuth(){
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Entrar</button>
    <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
- <p class="note">VehiX v2.6 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ <p class="note">VehiX v2.7 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
  </div></main>${modal?modal.html:''}`;
 }
 function camposMoto(m){
@@ -661,7 +694,7 @@ function vMoto(){
  <div class="between" style="margin-top:30px"><h2 style="margin:0">Historial para vender</h2>${proTag}</div>
  <div class="card" style="margin-top:12px"><p class="sm mut" style="margin-top:0">Un PDF con los datos del vehículo, todos los mantenimientos, el estado de las piezas y los gastos. Muestra que tu vehículo está bien cuidado.</p>
  <div class="acts"><button class="pri" data-act="pdf">📄 Descargar historial en PDF</button></div><div class="msg">${esc(msgs.pdf||'')}</div></div>
- <h2>Tus vehículos</h2><p class="sm mut" style="margin-top:-6px">Cada vehículo tiene sus propias piezas, alertas, tanqueos, historial y lujos.</p>${vehsHtml()}
+ <h2>Tus vehículos</h2><p class="sm mut" style="margin-top:-6px">Cada vehículo tiene sus propias piezas, alertas, tanqueos, historial, lujos y lavadas.</p>${vehsHtml()}
  ${S.vehs.length>1?`<div class="acts" style="margin-top:22px"><button class="ghost red" data-act="delveh">${msgs.delveh?'¿Seguro? Se borra este vehículo y todo su registro. Toca otra vez':'Eliminar este vehículo'}</button></div>`:''}`;
 }
 function vCuenta(){
@@ -669,7 +702,7 @@ function vCuenta(){
  <section class="dash"><div><div class="mut sm">Sesión iniciada como</div><h2 style="margin:4px 0 0">${esc(S.cuenta.nombre)}</h2><div class="mut">${esc([S.cuenta.correo,S.cuenta.celular].filter(Boolean).join(' · ')||'@'+S.cuenta.usuario)}</div></div>
  <p class="sm mut" style="margin:0">${modo==='nube'?'Tus datos están guardados en tu cuenta de Claude: privados y sincronizados entre tu celular y tu computador.':'Tus datos están guardados en este navegador de este computador. Haz respaldos de vez en cuando (abajo).'}</p>
  <p class="sm mut" style="margin:0">La sesión queda abierta en este dispositivo hasta que toques Cerrar sesión.</p>
- <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">VehiX v2.6 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></span></div></section>
+ <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">VehiX v2.7 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></span></div></section>
  <a class="card" href="#pro" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;border-color:var(--acc2);margin-top:16px"><span style="font-size:28px" aria-hidden="true">⭐</span><span><b>VehiX Pro</b> ${proTag}<br><span class="sm mut">${proInfo()?(proInfo().tipo==='pro'?'Activo hasta el ':'Prueba gratis hasta el ')+fF(proInfo().hasta):'Gráficas de gastos, historial en PDF y fotos de facturas'}</span></span></a>
  <h2>Notificaciones</h2>
  <div class="card"><p class="sm mut" style="margin-top:0">${notiPerm()==='granted'?(NAT()?'✅ Activadas. Te aviso de cambios vencidos o próximos, SOAT y técnico-mecánica, una vez al día por alerta, aunque la app esté cerrada.':'✅ Activadas. Te avisaré de cambios vencidos o próximos, SOAT y técnico-mecánica (una vez al día por alerta) mientras la app o el navegador estén abiertos.'):'Actívalas para recibir avisos de cambios vencidos o próximos, SOAT y técnico-mecánica.'}</p>
@@ -698,6 +731,7 @@ function render(){
  if(!cargado)return;
  if(!Array.isArray(S.tanq))S.tanq=[];
  if(!Array.isArray(S.lujos))S.lujos=[];
+ if(!Array.isArray(S.lavadas)){S.lavadas=[];const v=vAct();if(v)v.lavadas=S.lavadas}
  S.lujos.forEach(x=>{if(x.nombre==null)x.nombre=x.n??'';if(!x.cat)x.cat='Otro'}); // compatibilidad con lujos guardados con el formato anterior (campo n)
  if(window.vehixNube&&vehixNube.enMantenimiento()){$('#app').innerHTML=vehixNube.mantHTML();return}
  if(!S.cuenta||!sesion){$('#app').innerHTML=vAuth();return}
@@ -710,7 +744,7 @@ function render(){
  const L=S.items.map(it=>({it,...calc(it)})).sort((a,b)=>b.p-a.p);
  const A=alertas(),nA=A.filter(a=>a.st!=='info').length;
  const navA=(cls)=>TABS.map(([k,n,i])=>`<a href="#${k}" class="${tab===k?'on':''}" aria-label="${n}" ${tab===k?'aria-current="page"':''}>${ic(i)}<span>${n}</span>${k==='alertas'&&(nA||oa)?`<span class="badge">${nA||'!'}</span>`:''}</a>`).join('');
- const body={admin:()=>vehixNube.adminHTML(),pro:vPro,lujos:vLujos,tanqueos:vTanq,inicio:()=>vInicio(L,A),alertas:()=>vAlertas(A),piezas:()=>vPiezas(L),historial:vHist,moto:vMoto,cuenta:vCuenta}[tab]();
+ const body={admin:()=>vehixNube.adminHTML(),pro:vPro,lujos:vLujos,lavadas:vLavadas,tanqueos:vTanq,inicio:()=>vInicio(L,A),alertas:()=>vAlertas(A),piezas:()=>vPiezas(L),historial:vHist,moto:vMoto,cuenta:vCuenta}[tab]();
  $('#app').innerHTML=`<header class="top"><div class="topin"><a class="brand" href="#inicio" aria-label="VehiX, ir al inicio" style="color:inherit;text-decoration:none"><img src="logo-64.png" alt="" width="34" height="34"><span>Vehi<span class="x">X</span></span></a>
  <button class="vsel" data-act="vehs" aria-label="Cambiar de vehículo">${ic(tipoDe(S.moto).ic)}<span>${esc(S.moto.modelo||tipoDe(S.moto).n)}</span>▾</button>
  <nav class="tabs" aria-label="Secciones">${navA()}</nav>
@@ -758,6 +792,9 @@ document.addEventListener('click',async e=>{
  if(k==='edit')return abrir(itemForm(byId(id)),'item',id);
  if(k==='done')return abrir(doneForm(byId(id)),'done',id);
  if(k==='moto')return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fMoto"><h2 style="margin:0">Datos del vehículo</h2>${camposMoto(S.moto)}<div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`,'moto');
+ if(k==='lavada')return abrir(lavForm(),'lavada');
+ if(k==='elav')return abrir(lavForm(S.lavadas.find(x=>x.id===id)),'lavada',id);
+ if(k==='dellav'){if(msgs.dellav!==id){msgs.dellav=id;return render()}S.lavadas=S.lavadas.filter(x=>x.id!==id);msgs.dellav='';return save()}
  if(k==='lujo')return abrir(lujoForm(),'lujo');
  if(k==='elujo')return abrir(lujoForm(S.lujos.find(x=>x.id===id)),'lujo',id);
  if(k==='dellujo'){if(msgs.dellujo!==id){msgs.dellujo=id;return render()}fotoDel((S.lujos.find(x=>x.id===id)||{}).foto);S.lujos=S.lujos.filter(x=>x.id!==id);msgs.dellujo='';return save()}
@@ -880,6 +917,13 @@ async function enviar(fm0){
   const prevT=modal.id?S.tanq.find(t=>t.id===modal.id):null;d.foto=await fotoDeInput('#tFoto',prevT&&prevT.foto);
   if(prevT)Object.assign(prevT,d);else S.tanq.push({id:uid(),...d});
   if(S.moto.km==null||d.km>S.moto.km){S.moto.km=d.km;S.moto.kmFecha=hoy()}
+  modal=null;return save();
+ }
+ if(f==='fLav'){
+  const d={precio:+v('#wPre')||0,f:v('#wF'),tipo:v('#wTipo'),lugar:v('#wLug').trim(),nota:v('#wNo').trim()};
+  if(!modal.id)uso('lavada');
+  const prev=modal.id?S.lavadas.find(x=>x.id===modal.id):null;
+  if(prev)Object.assign(prev,d);else S.lavadas.push({id:uid(),ts:Date.now(),...d});
   modal=null;return save();
  }
  if(f==='fLujo'){if(!modal.id)uso('lujo');
