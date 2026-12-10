@@ -965,26 +965,31 @@ def _(b):
 # PRO
 # =====================================================================
 def activar_prueba(pg):
-    ir(pg, "pro"); pg.click("[data-act=prueba]"); pg.wait_for_function("window.__moto.S.cuenta.pruebaUsada===true")
+    # La prueba de Pro ya se activa sola al registrar el primer vehículo; esto solo lo confirma
+    pg.wait_for_function("window.__moto.S.cuenta.pruebaUsada===true")
+
+
+def sin_prueba(pg):
+    pg.evaluate("()=>{const s=window.__moto.S;s.cuenta.pruebaHasta='2020-01-01';window.__moto.render()}")
 
 
 @caso("PRO", "PRO-01", "Sin Pro: resumen, PDF y fotos bloqueados con enlace a VehiX Pro; precios y aviso de pagos")
 def _(b):
-    ctx, pg = listo(b, presets=False); ir(pg, "historial")
+    ctx, pg = listo(b, presets=False); sin_prueba(pg); ir(pg, "historial")
     check(pg.locator(".lock").count() == 1 and "Desbloquear con VehiX Pro" in pg.inner_text("main"), "sin candado")
     ir(pg, "moto"); pg.click("[data-act=pdf]"); pg.wait_for_function("location.hash==='#pro'"); espera_texto(pg, "main h1", "VehiX Pro")
-    t = pg.inner_text("main"); check("$4.900" in t and "$39.900" in t and "Ahorra 32%" in t and "Probar 7 días gratis" in t, t[:500])
+    t = pg.inner_text("main"); check("$4.900" in t and "$39.900" in t and "Ahorra 32%" in t, t[:500])
     pg.click("[data-act='suscribir:anio']"); check(espera_texto(pg, "main .msg", "muy pronto"), "sin aviso de pagos")
     ir(pg, "tanqueos"); pg.click("main [data-act=tanq]")
     check(pg.locator("#tFoto").count() == 0 and pg.locator(".dlg a[href='#pro']").count() == 1, "foto sin bloquear")
     sin_errores(pg); ctx.close()
 
 
-@caso("PRO", "PRO-02", "Prueba gratis de 7 días: se activa una sola vez, desbloquea y vence sola")
+@caso("PRO", "PRO-02", "Pro gratis 30 días automático al registrarse: avisa, desbloquea, vence solo y no se repite")
 def _(b):
     ctx, pg = listo(b, presets=False); activar_prueba(pg)
-    c = S(pg)["cuenta"]; check(c["pruebaHasta"] == fecha(7), c)
-    check(pg.locator("[data-act=prueba]").count() == 0 and "Prueba gratis activa" in pg.inner_text("main"), "no muestra estado")
+    c = S(pg)["cuenta"]; check(c["pruebaHasta"] == fecha(30), c)
+    ir(pg, "pro"); check(pg.locator("[data-act=prueba]").count() == 0 and "Prueba gratis activa" in pg.inner_text("main"), "no muestra estado")
     ir(pg, "historial"); check(pg.locator(".lock").count() == 0 and "Costo por km" in pg.inner_text("main"), "no desbloqueó")
     ir(pg, "cuenta"); check("Prueba gratis hasta el" in pg.inner_text("main"), "cuenta sin estado Pro")
     pg.evaluate("()=>{const s=window.__moto.S;s.cuenta.pruebaHasta='2020-01-01';window.__moto.render()}")
@@ -1194,7 +1199,7 @@ def _(b):
     d = _j.loads(estado); d["ses"] = None; d["t"]["ajustes"][0]["mantenimiento"] = False
     ctx, pg = con_nube(b, "if(!sessionStorage.getItem('m')){sessionStorage.setItem('m',1);localStorage.setItem('__fakeNube'," + _j.dumps(_j.dumps(d)) + ")}")
     entrar_codigo(pg, "cliente@ejemplo.com", "Cliente"); moto(pg, presets=False)
-    ir(pg, "pro"); t = pg.inner_text("main"); check("$5.900" in t and "$49.900" in t and "Probar 14 días gratis" in t and "Ahorra 30%" in t, t[:600])
+    ir(pg, "pro"); t = pg.inner_text("main"); check("$5.900" in t and "$49.900" in t and "Ahorra 30%" in t, t[:600]); check(S(pg)["cuenta"]["pruebaHasta"] == fecha(14), "la prueba no usó los 14 días del panel")
     check(not pg._errs, pg._errs); ctx.close()
 
 
@@ -1326,6 +1331,31 @@ def _(b):
     pg.evaluate("()=>{const s=window.__moto.S;s.moto.soat='" + fecha(10) + "';s.moto.tecno='" + fecha(200) + "';window.__moto.render()}")
     ir(pg, "inicio"); t = pg.inner_text(".sum"); check("0 vencidos" in t and "1 pronto" in t and "1 al día" in t, t)
     sin_errores(pg); ctx.close()
+
+
+@caso("ADMIN", "AD-07", "Control de Pro: gratis para todos, apagado (se oculta) y apagar una función")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    import json as _j
+    def con_ajustes(cambios):
+        d = {"users": [{"email": "cli@ejemplo.com", "creado": "2026-12-01T10:00:00Z"}], "t": {"ajustes": [{"id": 1, "precio_mes": 4900, "precio_anio": 39900, "prueba_dias": 0, "pagos": False, "mantenimiento": False, "mensaje_mant": "", **cambios}]}}
+        ctx, pg = con_nube(b, sembrar(d)); entrar_codigo(pg, "cli@ejemplo.com"); moto(pg, presets=False); return ctx, pg
+    ctx, pg = con_ajustes({"pro_modo": "gratis"})
+    ir(pg, "historial"); check(pg.locator(".lock").count() == 0 and "Costo por km" in pg.inner_text("main"), "gratis no desbloqueó")
+    ir(pg, "pro"); t = pg.inner_text("main"); check("gratis para todos" in t and "$4.900" not in t, t[:400]); ctx.close()
+    ctx, pg = con_ajustes({"pro_modo": "apagado"})
+    ir(pg, "historial"); check("Resumen de gastos" not in pg.inner_text("main") and pg.locator(".lock").count() == 0, "apagado sigue mostrando el resumen")
+    ir(pg, "moto"); check("Historial para vender" not in pg.inner_text("main"), "apagado sigue mostrando el PDF")
+    ir(pg, "pro"); check(pg.locator("main h1").inner_text().startswith("Hola"), "apagado deja entrar a #pro")
+    ir(pg, "cuenta"); check("VehiX Pro" not in pg.inner_text("main"), "apagado muestra la tarjeta Pro"); ctx.close()
+    ctx, pg = con_ajustes({"pro_modo": "gratis", "pro_funciones": {"resumen": True, "pdf": False, "fotos": True}})
+    ir(pg, "moto"); check("Historial para vender" not in pg.inner_text("main"), "la función PDF apagada sigue visible")
+    ir(pg, "historial"); check("Costo por km" in pg.inner_text("main"), "apagó también el resumen"); check(not pg._errs, pg._errs); ctx.close()
+    ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"]})); entrar_codigo(pg, "jefe@ejemplo.com", "Jefe")
+    pg.wait_for_selector("input[name=proModo][value=gratis]"); pg.check("input[name=proModo][value=gratis]"); pg.uncheck("#pf_fotos")
+    pg.click("[data-act='nube:ajpro']"); check(espera_texto(pg, "main .msg", "Pro gratis para todos"), "no guardó el modo")
+    a = pg.evaluate("__sb.db.t.ajustes[0]"); check(a["pro_modo"] == "gratis" and a["pro_funciones"]["fotos"] is False and a["pro_funciones"]["pdf"] is True, a)
+    check(not pg._errs, pg._errs); ctx.close()
 
 # =====================================================================
 def main():

@@ -125,7 +125,7 @@
       const stat = (t, v) => `<div class="stat"><span class="sm mut">${t}</span><b>${v}</b></div>`;
       const pd = R ? R.porDia : [], mx = Math.max(1, ...pd.map(x => x.n));
       const estadoPro = u => u.pro_hasta && u.pro_hasta >= new Date().toISOString().slice(0, 10)
-        ? `<span class="tag ok">Pro${u.estado === 'regalo' ? ' regalo' : u.estado === 'authorized' ? ' pagando' : ''} · hasta ${fC(u.pro_hasta + 'T12:00')}</span>` : '<span class="tag">Gratis</span>';
+        ? `<span class="tag ok">Pro${u.estado === 'regalo' ? ' regalo' : u.estado === 'authorized' ? ' pagando' : u.estado === 'prueba' ? ' prueba' : ''} · hasta ${fC(u.pro_hasta + 'T12:00')}</span>` : '<span class="tag">Gratis</span>';
       return `<div class="between"><h1 style="margin:0">Administrador</h1><button class="ghost" data-act="nube:admrecargar" aria-label="Actualizar datos">↻ Actualizar</button></div>${msg}
       ${R ? `<div class="stats" style="margin-top:12px">${stat('Usuarios', R.total)}${stat('Nuevos (7 días)', R.nuevos7)}${stat('Activos (7 días)', R.activos7)}${stat('Con Pro', R.pro)}${stat('Pagando', R.pagando)}</div>
       ${pd.length ? `<div class="card" style="margin-top:12px"><span class="sm mut">Registros por día (últimos 14 días)</span><div style="display:flex;gap:4px;align-items:flex-end;height:70px;margin-top:8px">${pd.map(x => `<i title="${esc(x.d)}: ${x.n}" style="flex:1;background:var(--acc2);border-radius:3px 3px 0 0;height:${Math.max(6, x.n / mx * 100)}%"></i>`).join('')}</div></div>` : ''}` : '<p class="mut">Cargando datos…</p>'}
@@ -143,6 +143,20 @@
         <div class="acts"><button class="pri" data-act="nube:avpub">Publicar a todos</button></div></div>
       ${st.admAvisos.length ? `<ul class="hist" style="margin-top:10px">${st.admAvisos.map(a => `<li><span class="d">${fC(a.creado)}</span><span>${esc(a.titulo)}<br><span class="sm mut">${a.activo ? 'Visible' : 'Oculto'}</span></span><span></span>
         <span class="row" style="gap:4px;flex-wrap:nowrap"><button class="ghost" data-act="nube:avact|${a.id}|${a.activo ? 0 : 1}">${a.activo ? 'Ocultar' : 'Mostrar'}</button><button class="ghost red" data-act="nube:avdel|${a.id}" aria-label="Borrar aviso">✕</button></span></li>`).join('')}</ul>` : ''}
+
+      <h2>Control de VehiX Pro</h2>
+      <div class="card" style="display:grid;gap:12px">
+        <fieldset style="border:0;padding:0;margin:0;display:grid;gap:8px"><legend class="sm mut" style="margin-bottom:6px">¿Cómo funciona Pro para todos los usuarios?</legend>
+        ${[['normal', '⭐ Normal', `Cada cuenta nueva tiene ${aj.prueba_dias ?? 30} días gratis; después se desbloquea pagando o si tú se lo regalas.`],
+           ['gratis', '🎉 Gratis para todos', 'Todas las funciones Pro desbloqueadas para todos. No se muestran precios.'],
+           ['apagado', '⛔ Apagado', 'Se ocultan las funciones Pro y la pantalla de VehiX Pro. Nadie las ve.']].map(([v, t, d]) =>
+          `<label style="display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:12px;${(aj.pro_modo || 'normal') === v ? 'border-color:var(--acc2)' : ''}"><input type="radio" name="proModo" value="${v}" ${(aj.pro_modo || 'normal') === v ? 'checked' : ''} style="width:22px;height:22px;margin-top:2px"><span><b>${t}</b><br><span class="sm mut">${d}</span></span></label>`).join('')}
+        </fieldset>
+        <div class="sm mut">Funciones de Pro (apágalas para ocultarlas):</div>
+        ${[['resumen', '📊 Resumen de gastos'], ['pdf', '📄 Historial en PDF'], ['fotos', '🧾 Fotos de facturas']].map(([k, t]) =>
+          `<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="pf_${k}" ${((aj.pro_funciones || {})[k] ?? true) ? 'checked' : ''} style="width:24px;height:24px"> ${t}</label>`).join('')}
+        <div class="acts"><button class="pri" data-act="nube:ajpro">Guardar control de Pro</button></div>
+      </div>
 
       <h2>Ajustes de la app</h2>
       <div class="card" style="display:grid;gap:10px">
@@ -209,6 +223,13 @@
           }
           if (cmd === 'avact') return admRes(sb.from('avisos').update({ activo: a2 === '1' }).eq('id', +a1), a2 === '1' ? 'Aviso visible.' : 'Aviso oculto.');
           if (cmd === 'avdel') { if (!confirm('¿Borrar este aviso?')) return; return admRes(sb.from('avisos').delete().eq('id', +a1), 'Aviso borrado.'); }
+          if (cmd === 'ajpro') {
+            const modo = document.querySelector('input[name=proModo]:checked')?.value || 'normal';
+            const f = {}; ['resumen', 'pdf', 'fotos'].forEach(k => { f[k] = !!document.querySelector('#pf_' + k)?.checked; });
+            if (modo === 'apagado' && !confirm('¿Apagar VehiX Pro para todos? Nadie verá las funciones Pro hasta que lo vuelvas a encender.')) return;
+            const txt = { normal: 'Pro en modo normal.', gratis: 'Pro gratis para todos.', apagado: 'Pro apagado para todos.' }[modo];
+            return admRes(sb.from('ajustes').update({ pro_modo: modo, pro_funciones: f, actualizado: new Date().toISOString() }).eq('id', 1), txt + ' Se aplica al abrir la app.');
+          }
           if (cmd === 'ajguardar') {
             const n = sel => Math.max(0, Math.round(+val(sel) || 0));
             const d = { precio_mes: n('#ajMes'), precio_anio: n('#ajAnio'), prueba_dias: Math.min(60, n('#ajPrueba')), pagos: !!document.querySelector('#ajPagos')?.checked,

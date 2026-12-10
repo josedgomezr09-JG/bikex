@@ -472,9 +472,9 @@ function idCoincide(x){
 }
 
 // ---------- VehiX Pro ----------
-const PRO={mes:4900,anio:39900,prueba:7};
+const PRO={mes:4900,anio:39900,prueba:30,modo:'normal',f:{resumen:true,pdf:true,fotos:true}}; // modo: normal | gratis | apagado (lo controla el administrador)
 const CFG=window.VEHIX_CFG||{};
-function proInfo(){const c=S.cuenta||{},d=hoy();if(c.proHasta&&c.proHasta>=d)return {tipo:'pro',hasta:c.proHasta};if(c.pruebaHasta&&c.pruebaHasta>=d)return {tipo:'prueba',hasta:c.pruebaHasta};return null}
+function proInfo(){if(PRO.modo==='gratis')return {tipo:'gratis',hasta:''};if(PRO.modo==='apagado')return null;const c=S.cuenta||{},d=hoy();if(c.proHasta&&c.proHasta>=d)return {tipo:c.proEstado==='prueba'?'prueba':'pro',hasta:c.proHasta};if(c.pruebaHasta&&c.pruebaHasta>=d)return {tipo:'prueba',hasta:c.pruebaHasta};return null}
 const esPro=()=>!!proInfo();
 const sumarDias=(f,d)=>{const x=parseF(f);x.setDate(x.getDate()+d);return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())};
 function setPro(hasta,plan,estado){const c=S.cuenta;if(c.proHasta===hasta&&c.proPlan===plan&&c.proEstado===estado)return;c.proHasta=hasta;c.proPlan=plan||'';c.proEstado=estado||'';save()}
@@ -489,7 +489,10 @@ function entrarNube(correo,nombre,N){
 function salirLocal(){S=vacio();normalizar();sesion=false;try{localStorage.removeItem('motoApp2');localStorage.removeItem('motoSes')}catch(e){}msgs={};try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}render()}
 function traerNube(N){if(N&&Array.isArray(N.vehs)&&(N.ts||0)>(S.ts||0)){S={...vacio(),...JSON.parse(JSON.stringify(N)),cuenta:{...(N.cuenta||{}),...(S.cuenta||{})}};normalizar();lsSet('motoApp2',datos());if(!modal)render();return true}return false}
 const uso=n=>{try{window.dispatchEvent(new CustomEvent('vehix:uso',{detail:n}))}catch(e){}};
-function aplicarAjustes(a){if(!a)return;PRO.mes=+a.precio_mes||PRO.mes;PRO.anio=+a.precio_anio||PRO.anio;PRO.prueba=+a.prueba_dias||PRO.prueba;CFG.pagos=!!a.pagos}
+function aplicarAjustes(a){if(!a)return;PRO.mes=+a.precio_mes||PRO.mes;PRO.anio=+a.precio_anio||PRO.anio;PRO.prueba=a.prueba_dias==null?PRO.prueba:+a.prueba_dias;CFG.pagos=!!a.pagos;
+ if(['normal','gratis','apagado'].includes(a.pro_modo))PRO.modo=a.pro_modo;if(a.pro_funciones&&typeof a.pro_funciones==='object')PRO.f={...PRO.f,...a.pro_funciones};
+ if(cargado&&location.hash==='#pro'&&PRO.modo==='apagado')location.hash='inicio'}
+const funcion=k=>PRO.modo!=='apagado'&&PRO.f[k]!==false; // la función existe en la app (aunque esté bloqueada por Pro)
 window.vehixApp={aplicarAjustes,entrarNube,salirLocal,traerNube,ts:()=>S.ts||0,sesion:()=>sesion&&!!S.cuenta,render:()=>render(),datos:()=>datos(),proInfo:()=>proInfo(),correo:()=>(S&&S.cuenta&&S.cuenta.correo)||'',setPro,restaurar(N){if(!N||!Array.isArray(N.vehs)||!N.vehs.length)throw new Error('respaldo inválido');S.vehs=N.vehs;S.act=N.act;normalizar();save()}};
 const proTag='<span class="tag pro">PRO</span>';
 const candado=(t,s)=>`<div class="card lock"><div class="row" style="gap:12px;flex-wrap:nowrap"><span style="font-size:28px" aria-hidden="true">🔒</span><div><b>${t}</b> ${proTag}<div class="sm mut">${s}</div></div></div><div class="acts"><a class="pill" href="#pro" style="border-color:var(--acc2)">Desbloquear con VehiX Pro</a></div></div>`;
@@ -501,7 +504,7 @@ async function fotoGet(id){const db=await idb();return new Promise((ok,no)=>{con
 async function fotoDel(id){if(!id)return;try{const db=await idb();db.transaction('fotos','readwrite').objectStore('fotos').delete(id)}catch(e){}}
 function comprimir(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.72))};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('no se pudo leer la imagen'))};im.src=u})}
 async function fotoDeInput(sel,actual){const inp=$(sel);if(!inp||!inp.files||!inp.files[0])return actual||'';try{const id='f'+uid();await fotoPut(id,await comprimir(inp.files[0]));if(actual)fotoDel(actual);return id}catch(e){msgs.global='No se pudo guardar la foto de la factura ('+(e&&e.message||e)+').';return actual||''}}
-const campoFoto=(id,actual)=>esPro()?`<label>Foto de la factura (opcional)${actual?' · ya tiene una, elige otra para cambiarla':''}<input id="${id}" type="file" accept="image/*"></label>`:`<a class="pill" href="#pro" style="justify-self:start">🧾 Foto de la factura ${proTag}</a>`;
+const campoFoto=(id,actual)=>!funcion('fotos')?'':esPro()?`<label>Foto de la factura (opcional)${actual?' · ya tiene una, elige otra para cambiarla':''}<input id="${id}" type="file" accept="image/*"></label>`:`<a class="pill" href="#pro" style="justify-self:start">🧾 Foto de la factura ${proTag}</a>`;
 const btnFoto=f=>f?`<button class="ghost" data-act="foto:${esc(f)}" aria-label="Ver factura">🧾</button>`:'';
 // Resumen de gastos
 const MESC=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -561,13 +564,13 @@ async function entregarArchivo(blob,nombre){
 // Pantalla VehiX Pro
 function vPro(){
  const p=proInfo(),c=S.cuenta||{};
- const ben=[['📊','Resumen de gastos','Gráfica por mes, costo por km y totales por tipo de gasto.'],['📄','Historial en PDF','Todo el mantenimiento de tu vehículo en un PDF para venderlo mejor.'],['🧾','Fotos de facturas','Guarda la foto de cada factura junto a su registro.']];
+ const ben=[['📊','Resumen de gastos','Gráfica por mes, costo por km y totales por tipo de gasto.'],['📄','Historial en PDF','Todo el mantenimiento de tu vehículo en un PDF para venderlo mejor.'],['🧾','Fotos de facturas','Guarda la foto de cada factura junto a su registro.']].filter((x,i)=>funcion(['resumen','pdf','fotos'][i]));
  return `<section class="dash" style="text-align:center;justify-items:center"><img src="logo.png" alt="" width="96" height="96" style="border-radius:22px"><h1>VehiX <span class="blue">Pro</span></h1><p class="mut" style="margin:0">Todo lo de VehiX, más herramientas para cuidar tu vehículo y tu bolsillo.</p>
- ${p?`<span class="tag ok" style="font-size:15px;padding:6px 14px">${p.tipo==='pro'?'✅ Eres Pro hasta el '+fF(p.hasta):'✅ Prueba gratis activa hasta el '+fF(p.hasta)}</span>`:''}</section>
+ ${p?`<span class="tag ok" style="font-size:15px;padding:6px 14px">${p.tipo==='gratis'?'🎉 VehiX Pro está gratis para todos por ahora':p.tipo==='pro'?'✅ Eres Pro hasta el '+fF(p.hasta):'✅ Prueba gratis activa hasta el '+fF(p.hasta)}</span>`:''}</section>
  <div class="vlist" style="margin-top:16px">${ben.map(([i,t,s,pr])=>`<div class="vit" style="cursor:default"><span style="font-size:26px" aria-hidden="true">${i}</span><span><b>${t}</b>${pr?' <span class="tag info">Muy pronto</span>':''}<br><span class="sm mut">${s}</span></span><span></span></div>`).join('')}</div>
- <div class="planes"><button class="plan" data-act="suscribir:mes"><span class="sm mut">Mensual</span><b>${cop(PRO.mes)}</b><span class="sm mut">al mes</span></button>
+ ${PRO.modo==='gratis'?'':`<div class="planes"><button class="plan" data-act="suscribir:mes"><span class="sm mut">Mensual</span><b>${cop(PRO.mes)}</b><span class="sm mut">al mes</span></button>
  <button class="plan on" data-act="suscribir:anio">${PRO.anio<PRO.mes*12?`<span class="tag ok">Ahorra ${Math.round((1-PRO.anio/(PRO.mes*12))*100)}%</span>`:''}<span class="sm mut">Anual</span><b>${cop(PRO.anio)}</b><span class="sm mut">al año · ${cop(PRO.anio/12)} al mes</span></button></div>
- ${!c.pruebaUsada&&!p?`<button class="pri" style="width:100%;margin-top:12px" data-act="prueba">Probar ${PRO.prueba} días gratis</button>`:''}
+ ${!c.pruebaUsada&&!p&&PRO.prueba>0?`<button class="pri" style="width:100%;margin-top:12px" data-act="prueba">Probar ${PRO.prueba} días gratis</button>`:''}`}
  <div class="msg" style="margin-top:10px">${esc(msgs.pro||'')}</div>
  ${window.vehixNube?vehixNube.html():''}
  <p class="sm mut" style="text-align:center">Pago seguro con Mercado Pago. Cancela cuando quieras. Al suscribirte aceptas los <a href="terminos.html">Términos</a> y la <a href="privacidad.html">Política de privacidad</a>.</p>`;
@@ -575,7 +578,7 @@ function vPro(){
 
 // ---------- vistas de acceso ----------
 function vAuth(){
- if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v2.8 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
+ if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v2.9 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
  const reg=!S.cuenta;
  return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">
  <h1>${reg?'Crea tu cuenta':'Iniciar sesión'}</h1>
@@ -595,7 +598,7 @@ function vAuth(){
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Entrar</button>
    <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
- <p class="note">VehiX v2.8 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ <p class="note">VehiX v2.9 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
  </div></main>${modal?modal.html:''}`;
 }
 function camposMoto(m){
@@ -680,7 +683,7 @@ function vHist(){
  const H=S.hist,año=String(new Date().getFullYear());
  const tot=H.reduce((a,h)=>a+(+h.costo||0),0),totA=H.filter(h=>h.f.startsWith(año)).reduce((a,h)=>a+(+h.costo||0),0);
  return `<h1>Historial</h1><p class="mut">Todos los cambios, servicios y gastos registrados.</p>
- ${vResumen()}
+ ${funcion('resumen')?vResumen():''}
  <h2>Mantenimiento</h2>
  <div class="stats"><div class="stat"><span class="sm mut">Registros</span><b>${H.length}</b></div><div class="stat"><span class="sm mut">Gastado en ${año}</span><b>${cop(totA)}</b></div><div class="stat"><span class="sm mut">Gastado en total</span><b>${cop(tot)}</b></div></div>
  <div style="margin-top:16px">${H.length?`<ul class="hist">${H.map(h=>`<li><span class="d">${fF(h.f)}</span><span>${esc(h.n)}${h.det?`<br><span class="sm mut">${esc(h.det)}</span>`:''}</span><span class="k">${nK(h.km)} km${h.costo?`<br>${cop(h.costo)}`:''}</span><span class="row" style="gap:4px;flex-wrap:nowrap">${btnFoto(h.foto)}<button class="ghost" data-act="edith:${esc(h.id)}" aria-label="Editar registro">✎</button><button class="ghost red" data-act="delh:${esc(h.id)}" aria-label="Borrar registro">${msgs.delh===h.id?'¿Borrar?':'✕'}</button></span></li>`).join('')}</ul>`:'<div class="empty">Cuando registres un cambio aparecerá aquí.</div>'}</div>`;
@@ -701,9 +704,9 @@ function vMoto(){
  <h2>Documentos</h2>
  <div class="ficha"><div><span>SOAT</span><b>${fF(m.soat)}</b> ${e1?`<span class="tag ${e1.st}" style="display:inline-block;margin-top:6px">${e1.d<0?'Vencido':e1.st==='warn'?'Vence pronto':'Vigente'}</span>`:''}</div>
  <div><span>Técnico-mecánica</span><b>${fF(m.tecno)}</b> ${e2?`<span class="tag ${e2.st}" style="display:inline-block;margin-top:6px">${e2.d<0?'Vencida':e2.st==='warn'?'Vence pronto':'Vigente'}</span>`:''}</div></div>
- <div class="between" style="margin-top:30px"><h2 style="margin:0">Historial para vender</h2>${proTag}</div>
+ ${funcion('pdf')?`<div class="between" style="margin-top:30px"><h2 style="margin:0">Historial para vender</h2>${proTag}</div>
  <div class="card" style="margin-top:12px"><p class="sm mut" style="margin-top:0">Un PDF con los datos del vehículo, todos los mantenimientos, el estado de las piezas y los gastos. Muestra que tu vehículo está bien cuidado.</p>
- <div class="acts"><button class="pri" data-act="pdf">📄 Descargar historial en PDF</button></div><div class="msg">${esc(msgs.pdf||'')}</div></div>
+ <div class="acts"><button class="pri" data-act="pdf">📄 Descargar historial en PDF</button></div><div class="msg">${esc(msgs.pdf||'')}</div></div>`:''}
  <h2>Tus vehículos</h2><p class="sm mut" style="margin-top:-6px">Cada vehículo tiene sus propias piezas, alertas, tanqueos, historial, lujos y lavadas.</p>${vehsHtml()}
  ${S.vehs.length>1?`<div class="acts" style="margin-top:22px"><button class="ghost red" data-act="delveh">${msgs.delveh?'¿Seguro? Se borra este vehículo y todo su registro. Toca otra vez':'Eliminar este vehículo'}</button></div>`:''}`;
 }
@@ -712,8 +715,8 @@ function vCuenta(){
  <section class="dash"><div><div class="mut sm">Sesión iniciada como</div><h2 style="margin:4px 0 0">${esc(S.cuenta.nombre)}</h2><div class="mut">${esc([S.cuenta.correo,S.cuenta.celular].filter(Boolean).join(' · ')||'@'+S.cuenta.usuario)}</div></div>
  <p class="sm mut" style="margin:0">${modo==='nube'?'Tus datos están guardados en tu cuenta de Claude: privados y sincronizados entre tu celular y tu computador.':'Tus datos están guardados en este navegador de este computador. Haz respaldos de vez en cuando (abajo).'}</p>
  <p class="sm mut" style="margin:0">La sesión queda abierta en este dispositivo hasta que toques Cerrar sesión.</p>
- <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">VehiX v2.8 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></span></div></section>
- <a class="card" href="#pro" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;border-color:var(--acc2);margin-top:16px"><span style="font-size:28px" aria-hidden="true">⭐</span><span><b>VehiX Pro</b> ${proTag}<br><span class="sm mut">${proInfo()?(proInfo().tipo==='pro'?'Activo hasta el ':'Prueba gratis hasta el ')+fF(proInfo().hasta):'Gráficas de gastos, historial en PDF y fotos de facturas'}</span></span></a>
+ <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">VehiX v2.9 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></span></div></section>
+ ${PRO.modo==='apagado'?'':`<a class="card" href="#pro" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;border-color:var(--acc2);margin-top:16px"><span style="font-size:28px" aria-hidden="true">⭐</span><span><b>VehiX Pro</b> ${proTag}<br><span class="sm mut">${proInfo()?(proInfo().tipo==='gratis'?'Gratis para todos por ahora 🎉':(proInfo().tipo==='pro'?'Activo hasta el ':'Prueba gratis hasta el ')+fF(proInfo().hasta)):'Gráficas de gastos, historial en PDF y fotos de facturas'}</span></span></a>`}
  <h2>Notificaciones</h2>
  <div class="card"><p class="sm mut" style="margin-top:0">${notiPerm()==='granted'?(NAT()?'✅ Activadas. Te aviso de cambios vencidos o próximos, SOAT y técnico-mecánica, una vez al día por alerta, aunque la app esté cerrada.':'✅ Activadas. Te avisaré de cambios vencidos o próximos, SOAT y técnico-mecánica (una vez al día por alerta) mientras la app o el navegador estén abiertos.'):'Actívalas para recibir avisos de cambios vencidos o próximos, SOAT y técnico-mecánica.'}</p>
  <div class="acts"><button class="pri" data-noti="activar">Activar notificaciones</button><button data-noti="probar">Probar notificación</button></div><div class="msg">${esc(msgs.noti||'')}</div></div>
@@ -750,7 +753,7 @@ function render(){
  if(!S.moto){$('#app').innerHTML=vSetup();return}
  const oa=S.vehs.filter(v=>v.id!==S.act).some(v=>alertasDe(v).some(a=>a.st==='bad'));
  let tab=location.hash.slice(1);
- if(![...TABS.map(t=>t[0]),'cuenta','pro','admin'].includes(tab)||(tab==='admin'&&!(window.vehixNube&&vehixNube.esAdmin())))tab='inicio';
+ if(![...TABS.map(t=>t[0]),'cuenta','pro','admin'].includes(tab)||(tab==='admin'&&!(window.vehixNube&&vehixNube.esAdmin()))||(tab==='pro'&&PRO.modo==='apagado'))tab='inicio';
  const L=S.items.map(it=>({it,...calc(it)})).sort((a,b)=>b.p-a.p);
  const A=alertas(),nA=A.filter(a=>a.st!=='info').length;
  const navA=(cls)=>TABS.map(([k,n,i])=>`<a href="#${k}" class="${tab===k?'on':''}" aria-label="${n}" ${tab===k?'aria-current="page"':''}>${ic(i)}<span>${n}</span>${k==='alertas'&&(nA||oa)?`<span class="badge">${nA||'!'}</span>`:''}</a>`).join('');
@@ -888,7 +891,11 @@ async function enviar(fm0){
   const salt=uid();S.cuenta.salt=salt;S.cuenta.hash=await hashPw(v('#oN'),salt);modal=null;msgs.auth='Contraseña cambiada. Ya puedes entrar.';return save();
  }
  if(f==='fSetup'){uso('vehiculo');
-  nuevoVeh(leerMoto(),$('#sPre').checked);location.hash='inicio';return save();
+  nuevoVeh(leerMoto(),$('#sPre').checked);location.hash='inicio';
+  // Pro gratis automático la primera vez (en la nube lo da la base de datos a cada cuenta nueva)
+  if(!S.cuenta.pruebaUsada&&!proInfo()&&PRO.prueba>0){S.cuenta.pruebaHasta=sumarDias(hoy(),PRO.prueba);S.cuenta.pruebaUsada=true}
+  if(proInfo()&&proInfo().tipo==='prueba')msgs.global='¡Bienvenido! Tienes VehiX Pro gratis hasta el '+fF(proInfo().hasta)+': resumen de gastos, historial en PDF y fotos de facturas.';
+  return save();
  }
  if(f==='fVeh'){uso('vehiculo');
   nuevoVeh(leerMoto(),$('#sPre').checked);modal=null;location.hash='inicio';return save();
