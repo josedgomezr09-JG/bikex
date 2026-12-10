@@ -113,9 +113,13 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
 textarea{min-height:110px;font:13px "JetBrains Mono",monospace}
 @media(max-width:1060px){nav.tabs a{padding:8px 10px}nav.tabs a>span:not(.badge){display:none}}
 @media(max-width:720px){nav.tabs{display:none}
- .bnav{display:grid;grid-template-columns:repeat(8,1fr);position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(5,7,11,.96);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
- .bnav a{flex-direction:column;gap:2px;font-size:9.5px;letter-spacing:-.15px;padding:4px 0;min-height:48px;justify-content:center;min-width:0;white-space:nowrap}
- .bnav .badge{position:absolute;top:0;left:calc(50% + 6px)}
+ /* barra de secciones a la izquierda */
+ .bnav{display:flex;flex-direction:column;justify-content:space-evenly;gap:2px;position:fixed;top:var(--hdr,64px);bottom:0;left:0;width:calc(68px + env(safe-area-inset-left));z-index:4;background:rgba(5,7,11,.96);border-right:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom)) calc(4px + env(safe-area-inset-left));overflow-y:auto}
+ .bnav a{flex-direction:column;gap:3px;font-size:10px;letter-spacing:-.1px;padding:6px 0;min-height:52px;justify-content:center;align-items:center;text-align:center;min-width:0;white-space:nowrap;flex:1 1 0;max-height:84px}
+ .bnav a.on{background:var(--pan2);box-shadow:inset 3px 0 0 var(--acc2)}
+ .bnav .badge{position:absolute;top:2px;left:calc(50% + 6px)}
+ .wrap{padding-left:calc(80px + env(safe-area-inset-left));padding-bottom:40px}
+ .stats{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}.stat b{font-size:clamp(17px,5vw,22px)}
  .hist li{grid-template-columns:minmax(0,1fr) auto}.hist li .d{grid-column:1/-1;font-size:13px;color:var(--mut)}
  .g2{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.bar div{transition:none}}
@@ -751,6 +755,7 @@ function render(){
  <a class="av" href="#cuenta" title="Cuenta" aria-label="Cuenta" style="text-decoration:none">${esc(S.cuenta.nombre.trim().charAt(0).toUpperCase()||'U')}</a></div></header>
  <main class="wrap">${msgs.global?`<div class="al warn"><span>${ic('alert')}</span><div class="s">${esc(msgs.global)}</div><button class="ghost" data-act="cerrarAviso">OK</button></div>`:''}${body}</main>
  <nav class="bnav" aria-label="Secciones">${navA()}</nav>${modal?modal.html:''}`;
+ const hd=$('header.top');if(hd)document.documentElement.style.setProperty('--hdr',hd.offsetHeight+'px');
 }
 
 // ---------- modales ----------
