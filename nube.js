@@ -3,7 +3,7 @@
 (function () {
   const CFG = window.VEHIX_CFG || {};
   if (!CFG.supabaseUrl || !CFG.supabaseAnonKey) return;
-  const st = { modo: 'entrar', ajustes: null, avisos: [], admin: false, adm: null, admAvisos: [], admMsg: '', admCargando: false, listo: false, sesion: null, correo: '', nombre: '', esperandoCodigo: false, msg: '', ultima: null, ocupado: false };
+  const st = { misRep: [], admRep: [], repFiltro: 'abiertos', modo: 'entrar', ajustes: null, avisos: [], admin: false, adm: null, admAvisos: [], admMsg: '', admCargando: false, listo: false, sesion: null, correo: '', nombre: '', esperandoCodigo: false, msg: '', ultima: null, ocupado: false };
   let sb = null, tSubir = null;
   const app = () => window.vehixApp;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -86,7 +86,7 @@
     await revisarAdmin();
     let N = null; try { N = await leerNube(); } catch (e) {}
     app().cambiarA(email, c.nombre, N);
-    await revisarPro(); pintar();
+    await revisarPro(); await cargarMisReportes().catch(() => {}); pintar();
   }
   async function agregarCuenta() {
     clearTimeout(tSubir);
@@ -100,6 +100,11 @@
     app().salirLocal();
   }
 
+  async function cargarMisReportes() {
+    if (!st.sesion) { st.misRep = []; return; }
+    const { data } = await sb.from('reportes').select('id,tipo,mensaje,estado,respuesta,creado').eq('user_id', st.sesion.user.id).order('creado', { ascending: false }).limit(10);
+    st.misRep = data || [];
+  }
   async function revisarAdmin() {
     if (!st.sesion) { st.admin = false; return; }
     const { data } = await sb.rpc('es_admin'); st.admin = data === true;
@@ -107,7 +112,8 @@
   async function cargarAdmin() {
     if (!st.admin || st.admCargando) return;
     st.admCargando = true;
-    const [r, v] = await Promise.all([sb.rpc('admin_resumen'), sb.from('avisos').select('*').order('creado', { ascending: false }).limit(30), enviarUso().then(cargarEstadisticas)]);
+    const [r, v, rp] = await Promise.all([sb.rpc('admin_resumen'), sb.from('avisos').select('*').order('creado', { ascending: false }).limit(30), sb.from('reportes').select('*').order('creado', { ascending: false }).limit(100), enviarUso().then(cargarEstadisticas)]);
+    if (rp && rp.data) st.admRep = rp.data;
     st.admCargando = false;
     if (r.error) st.admMsg = 'No se pudo cargar el resumen: ' + r.error.message; else st.adm = r.data;
     if (v.data) st.admAvisos = v.data;
@@ -121,7 +127,7 @@
   async function alVolver() {  // otro teléfono pudo cambiar los datos, o el admin publicó algo
     try { await cargarPublico(); pintar(); } catch (e) {}
     if (!st.sesion || !app() || !app().sesion()) return;
-    try { app().traerNube(await leerNube()); await revisarPro(); } catch (e) {}
+    try { app().traerNube(await leerNube()); await revisarPro(); await cargarMisReportes(); pintar(); } catch (e) {}
   }
 
   window.vehixNube = {
@@ -139,6 +145,23 @@
       return L.map(a => `<div class="card" role="status" style="border-color:${col[a.tipo] || col.info};margin-bottom:12px;display:flex;gap:10px;align-items:flex-start">
         <span style="font-size:22px" aria-hidden="true">${ic[a.tipo] || ic.info}</span><span style="flex:1"><b>${esc(a.titulo)}</b>${a.texto ? `<br><span class="sm mut">${esc(a.texto)}</span>` : ''}</span>
         <button class="ghost" data-act="nube:visto|${a.id}" aria-label="Cerrar aviso">✕</button></div>`).join('');
+    },
+    reportesAdminHTML() {
+      const L = st.admRep, f = st.repFiltro, nuevos = L.filter(r => r.estado === 'nuevo').length;
+      const V = f === 'todos' ? L : f === 'resueltos' ? L.filter(r => r.estado === 'resuelto') : L.filter(r => r.estado !== 'resuelto');
+      const T = { fallo: '🐞 Fallo', sugerencia: '💡 Sugerencia', pago: '💳 Pagos', otro: '💬 Otro' };
+      const E = { nuevo: '<span class="tag bad">Nuevo</span>', visto: '<span class="tag info">Visto</span>', resuelto: '<span class="tag ok">Resuelto</span>' };
+      const pest = (k, t) => `<button class="${f === k ? 'pri' : 'ghost'}" data-act="nube:admrep|${k}">${t}</button>`;
+      return `<div class="between" style="margin-top:20px"><h2 style="margin:0">Reportes de usuarios</h2>${nuevos ? `<span class="tag bad">${nuevos} nuevo${nuevos === 1 ? '' : 's'}</span>` : ''}</div>
+      <div class="row" style="gap:6px;margin:10px 0">${pest('abiertos', 'Abiertos')}${pest('resueltos', 'Resueltos')}${pest('todos', 'Todos')}</div>
+      ${V.length ? V.map(r => `<div class="card" style="margin-bottom:10px;display:grid;gap:6px;${r.estado === 'nuevo' ? 'border-color:var(--bad)' : ''}">
+        <div class="between"><b>${T[r.tipo] || r.tipo}</b>${E[r.estado] || ''}</div>
+        <div>${esc(r.mensaje)}</div>
+        <div class="sm mut">${esc(r.email || 'sin correo')} · ${fC(r.creado)} · ${esc(r.seccion || '—')} · ${esc(r.plataforma || '')} · v${esc(r.version || '?')}</div>
+        ${r.errores ? `<details><summary class="sm mut">Errores técnicos registrados</summary><pre style="white-space:pre-wrap;font-size:12px;margin:6px 0 0">${esc(r.errores)}</pre></details>` : ''}
+        ${r.respuesta ? `<div class="sm" style="color:var(--acc2)">Tu respuesta: ${esc(r.respuesta)}</div>` : `<label class="sm">Responder al usuario<input id="rr${r.id}" maxlength="1000" placeholder="Ej. Ya lo arreglamos, actualiza la app."></label>`}
+        <div class="row" style="gap:6px">${r.respuesta ? '' : `<button class="pri" data-act="nube:admrepresp|${r.id}">Responder</button>`}${r.estado === 'nuevo' ? `<button class="ghost" data-act="nube:admrepest|${r.id}|visto">Marcar visto</button>` : ''}${r.estado !== 'resuelto' ? `<button class="ghost" data-act="nube:admrepest|${r.id}|resuelto">✓ Resuelto</button>` : ''}<button class="ghost red" data-act="nube:admrepdel|${r.id}" aria-label="Borrar reporte">✕</button></div>
+      </div>`).join('') : '<p class="sm mut">No hay reportes aquí.</p>'}`;
     },
     estHTML() {
       const E = st.est;
@@ -174,6 +197,7 @@
       ${R ? `<div class="stats" style="margin-top:12px">${stat('Usuarios', R.total)}${stat('Nuevos (7 días)', R.nuevos7)}${stat('Activos (7 días)', R.activos7)}${stat('Con Pro', R.pro)}${stat('Pagando', R.pagando)}</div>
       ${pd.length ? `<div class="card" style="margin-top:12px"><span class="sm mut">Registros por día (últimos 14 días)</span><div style="display:flex;gap:4px;align-items:flex-end;height:70px;margin-top:8px">${pd.map(x => `<i title="${esc(x.d)}: ${x.n}" style="flex:1;background:var(--acc2);border-radius:3px 3px 0 0;height:${Math.max(6, x.n / mx * 100)}%"></i>`).join('')}</div></div>` : ''}` : '<p class="mut">Cargando datos…</p>'}
 
+      ${this.reportesAdminHTML()}
       ${this.estHTML()}
       <h2>Dar o quitar Pro</h2>
       <div class="card" style="display:grid;gap:10px"><label>Correo del usuario<input id="admCor" type="email" autocapitalize="none" placeholder="correo@ejemplo.com"></label>
@@ -226,7 +250,10 @@
         <h1>${reg ? 'Crea tu cuenta' : 'Bienvenido de nuevo'}</h1><p class="mut" style="margin-top:-6px">${reg ? 'Es gratis. Te enviamos un código a tu correo para confirmarlo.' : 'Escribe tu correo y te enviamos un código para entrar. No necesitas contraseña.'}</p>
         ${reg ? `<label>Tu nombre<input id="nbNombre" autocomplete="name" value="${esc(st.nombre)}"></label>` : ''}
         <label>Correo electrónico<input id="nbCorreo" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="tucorreo@ejemplo.com" value="${esc(st.correo || app()?.correo() || '')}"></label>
-        <button class="pri" data-act="nube:enviar"${st.ocupado ? ' disabled' : ''}>${reg ? 'Crear cuenta' : 'Enviarme el código'}</button>${msg}
+        ${!reg && st.conClave ? `<label>Contraseña<input id="nbClave" type="password" autocomplete="current-password"></label>
+        <button class="pri" data-act="nube:clave"${st.ocupado ? ' disabled' : ''}>Entrar</button>${msg}
+        <button type="button" class="link" data-act="nube:conclave|0">Entrar con código al correo</button>` : `<button class="pri" data-act="nube:enviar"${st.ocupado ? ' disabled' : ''}>${reg ? 'Crear cuenta' : 'Enviarme el código'}</button>${msg}
+        ${reg ? '' : '<button type="button" class="link sm" data-act="nube:conclave|1">¿Tienes contraseña? Entrar con contraseña</button>'}`}
         <p class="sm mut" style="margin:0">Al entrar aceptas los <a href="terminos.html" target="_blank" rel="noopener">Términos</a> y autorizas el tratamiento de tus datos según la <a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>.</p>`;
       return `<h1>Revisa tu correo</h1><p class="mut" style="margin-top:-6px">Escribe el código que enviamos a <b>${esc(st.correo)}</b>. Puede tardar un minuto; mira también en Spam.</p>
         <label>Código<input id="nbCod" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456"></label>
@@ -237,6 +264,37 @@
     conectarHTML() {
       if (st.sesion || !st.listo) return '';
       return `<div class="card" style="border-color:var(--acc2);display:grid;gap:10px;margin-bottom:16px"><b>☁️ Guarda tus datos en tu cuenta (gratis)</b><span class="sm mut" style="margin-top:-6px">Así no se pierden si cambias o pierdes el teléfono. Se suben los datos que ya tienes aquí.</span>${this.authHTML().replace(/<div role="tablist"[\s\S]*?<\/div>/, '').replace(/<h1>[^<]*<\/h1>/, '').replace(/<p class="mut" style="margin-top:-6px">[\s\S]*?<\/p>/, '').replace(/<label>Tu nombre[\s\S]*?<\/label>/, '').replace('>Crear cuenta<', '>Enviarme el código<')}</div>`;
+    },
+    conectado: () => !!st.sesion,
+    // Formulario para reportar un fallo o enviar una sugerencia
+    reporteForm(seccion) {
+      st.repSec = seccion;
+      return `<div class="ov" role="dialog" aria-modal="true" aria-label="Reportar un problema"><div class="dlg" style="display:grid;gap:12px"><h2 style="margin:0">🐞 Reportar un problema</h2>
+        <label>¿Qué tipo de reporte es?<select id="repTipo"><option value="fallo">Algo no funciona (fallo)</option><option value="sugerencia">Tengo una idea o sugerencia</option><option value="pago">Problema con pagos o VehiX Pro</option><option value="otro">Otro</option></select></label>
+        <label>Cuéntanos qué pasó<textarea id="repMsg" maxlength="1500" rows="5" placeholder="Ej. Al guardar un tanqueo se queda cargando. Pasó en Tanqueos, hoy a las 3 p.m."></textarea></label>
+        ${st.sesion ? '' : `<label>Tu correo (para responderte)<input id="repCorreo" type="email" autocapitalize="none"></label>`}
+        <p class="sm mut" style="margin:0">Se envía también la sección (${esc(seccion)}), la versión de la app y el tipo de teléfono para ayudarnos a encontrar el fallo. No se envían tus datos de vehículos.</p>
+        <div class="msg" role="status">${esc(st.repMsg || '')}</div>
+        <div class="acts"><button class="pri" data-act="nube:repenviar">Enviar reporte</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></div></div>`;
+    },
+    misReportesHTML() {
+      if (!st.misRep.length) return '';
+      const E = { nuevo: '<span class="tag">Recibido</span>', visto: '<span class="tag info">En revisión</span>', resuelto: '<span class="tag ok">Resuelto</span>' };
+      return `<div class="sm mut" style="margin-top:6px">Tus reportes</div><ul class="hist">${st.misRep.map(r => `<li><span class="d">${fC(r.creado)} ${E[r.estado || 'nuevo'] || ''}</span><span>${esc(r.mensaje.slice(0, 120))}${r.respuesta ? `<br><span class="sm" style="color:var(--acc2)">Respuesta: ${esc(r.respuesta)}</span>` : ''}</span></li>`).join('')}</ul>`;
+    },
+    repNuevos: () => st.admRep.filter(r => r.estado === 'nuevo').length,
+    // Borra la cuenta en la nube (datos, suscripción y usuario). Devuelve 'ok' o un mensaje de error.
+    async eliminarCuenta() {
+      if (!st.sesion) return 'ok';
+      if (!navigator.onLine) return 'Necesitas internet para eliminar tu cuenta.';
+      clearTimeout(tSubir);
+      const yo = st.sesion.user.email;
+      const { error } = await sb.rpc('borrar_mi_cuenta');
+      if (error) return 'No se pudo eliminar: ' + error.message;
+      try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+      guardarLista(guardadas().filter(c => c.email !== yo));
+      st.sesion = null; st.admin = false; st.adm = null; st.correo = ''; st.nombre = ''; st.msg = '';
+      return 'ok';
     },
     // Cuentas guardadas en este teléfono
     cuentasHTML() {
@@ -258,6 +316,22 @@
       try {
         const [cmd, a1, a2] = String(k).split('|');
         const admRes = async (p, ok) => { const { error } = await p; st.admMsg = error ? 'Error: ' + error.message : ok; if (!error) { st.adm = null; await Promise.all([cargarAdmin(), cargarPublico()]); } pintar(); };
+        if (cmd === 'repenviar') {
+          const m = (document.querySelector('#repMsg')?.value || '').trim();
+          const msgEl = document.querySelector('.dlg .msg');
+          const decir = t => { if (msgEl) msgEl.textContent = t; };
+          if (m.length < 5) return decir('Cuéntanos un poco más (mínimo 5 letras).');
+          const correo = st.sesion ? st.sesion.user.email : val('#repCorreo').toLowerCase();
+          if (!st.sesion && correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return decir('Revisa tu correo.');
+          decir('Enviando…');
+          const fila = { tipo: val('#repTipo') || 'fallo', mensaje: m.slice(0, 1500), email: correo || null, seccion: String(st.repSec || '').slice(0, 40),
+            version: app().version(), plataforma: app().plataforma(), equipo: navigator.userAgent.slice(0, 300), errores: (window.__vehixErrores || []).join('\n').slice(0, 2000) };
+          if (st.sesion) fila.user_id = st.sesion.user.id;
+          const { error } = await sb.from('reportes').insert(fila);
+          if (error) return decir(navigator.onLine ? 'No se pudo enviar: ' + error.message : 'Sin internet. Intenta de nuevo cuando tengas señal.');
+          app().cerrarModal(); await cargarMisReportes();
+          return aviso('¡Gracias! Recibimos tu reporte y lo vamos a revisar.');
+        }
         if (cmd === 'cambiar') return cambiarCuenta(a1);
         if (cmd === 'agregar') return agregarCuenta();
         if (cmd === 'visto') { const ya = vistos(); ya.push(+a1); try { localStorage.setItem(VISTOS, JSON.stringify(ya.slice(-50))); } catch (e) {} return pintar(); }
@@ -280,6 +354,13 @@
           }
           if (cmd === 'avact') return admRes(sb.from('avisos').update({ activo: a2 === '1' }).eq('id', +a1), a2 === '1' ? 'Aviso visible.' : 'Aviso oculto.');
           if (cmd === 'avdel') { if (!confirm('¿Borrar este aviso?')) return; return admRes(sb.from('avisos').delete().eq('id', +a1), 'Aviso borrado.'); }
+          if (cmd === 'admrep') { st.repFiltro = a1; return pintar(); }
+          if (cmd === 'admrepest') return admRes(sb.from('reportes').update({ estado: a2, actualizado: new Date().toISOString() }).eq('id', +a1), a2 === 'resuelto' ? 'Reporte marcado como resuelto.' : 'Reporte marcado como visto.');
+          if (cmd === 'admrepresp') {
+            const t = (document.querySelector('#rr' + a1)?.value || '').trim(); if (!t) { st.admMsg = 'Escribe la respuesta.'; return pintar(); }
+            return admRes(sb.from('reportes').update({ respuesta: t.slice(0, 1000), estado: 'resuelto', actualizado: new Date().toISOString() }).eq('id', +a1), 'Respuesta enviada: el usuario la verá en Cuenta.');
+          }
+          if (cmd === 'admrepdel') { if (!confirm('¿Borrar este reporte?')) return; return admRes(sb.from('reportes').delete().eq('id', +a1), 'Reporte borrado.'); }
           if (cmd === 'ajpro') {
             const modo = document.querySelector('input[name=proModo]:checked')?.value || 'normal';
             const f = {}; ['resumen', 'pdf', 'fotos'].forEach(k => { f[k] = !!document.querySelector('#pf_' + k)?.checked; });
@@ -295,6 +376,21 @@
             return admRes(sb.from('ajustes').update(d).eq('id', 1), 'Ajustes guardados. Se aplican al abrir la app.');
           }
           return;
+        }
+        if (cmd === 'conclave') { st.conClave = a1 === '1'; st.msg = ''; return pintar(); }
+        if (cmd === 'clave') {
+          const c = val('#nbCorreo').toLowerCase(), pw = document.querySelector('#nbClave')?.value || '';
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) || !pw) return aviso('Escribe tu correo y tu contraseña.');
+          st.correo = c; st.ocupado = true; aviso('Entrando…');
+          const { data, error } = await sb.auth.signInWithPassword({ email: c, password: pw });
+          st.ocupado = false;
+          if (error || !data.session) return aviso('Correo o contraseña incorrectos.');
+          st.sesion = data.session; st.msg = ''; st.conClave = false;
+          let N = null; try { N = await leerNube(); } catch (e) {}
+          await revisarAdmin();
+          recordarCuenta(data.session, { admin: st.admin });
+          app().entrarNube(c, '', N);
+          await revisarPro(); await subir(); return pintar();
         }
         if (cmd === 'modo') { st.modo = a1 === 'registro' ? 'registro' : 'entrar'; st.msg = ''; return pintar(); }
         if (k === 'enviar') {
@@ -318,7 +414,7 @@
           if (error || !data.session) return aviso('Código incorrecto o vencido. Pide otro.');
           st.sesion = data.session; st.esperandoCodigo = false; st.msg = '';
           let N = null; try { N = await leerNube(); } catch (e) {}
-          await revisarAdmin();
+          await revisarAdmin(); cargarMisReportes().catch(() => {});
           recordarCuenta(data.session, { nombre: st.nombre, admin: st.admin });
           app().entrarNube(st.correo, st.nombre, N);
           await revisarPro(); await subir(); return pintar();
@@ -356,7 +452,7 @@
     sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'vehix-nube' } });
     const { data } = await sb.auth.getSession(); st.sesion = data.session;
     await Promise.all([cargarPublico(), revisarAdmin().catch(() => {})]); st.listo = true;
-    contar('abrir'); contarSeccion(); enviarUso();
+    contar('abrir'); contarSeccion(); enviarUso(); cargarMisReportes().then(pintar).catch(() => {});
     sb.auth.onAuthStateChange((_e, s) => { if (s) { st.sesion = s; recordarCuenta(s); } });
     pintar();
     if (st.sesion && app() && app().sesion()) { await alVolver(); subir(); }

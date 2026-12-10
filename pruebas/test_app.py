@@ -1034,12 +1034,12 @@ def _(b):
 
 
 
-FAKE_SB = """(()=>{const K='__fakeNube',L=()=>{let d;try{d=JSON.parse(localStorage.getItem(K))||{}}catch(e){d={}}d.t=d.t||{};d.t.ajustes=d.t.ajustes||[{id:1,precio_mes:4900,precio_anio:39900,prueba_dias:7,pagos:true,mantenimiento:false,mensaje_mant:'Mantenimiento'}];['avisos','suscripciones','respaldos'].forEach(k=>d.t[k]=d.t[k]||[]);d.admins=d.admins||[];d.users=d.users||[];return d},G=d=>localStorage.setItem(K,JSON.stringify(d));
+FAKE_SB = """(()=>{const K='__fakeNube',L=()=>{let d;try{d=JSON.parse(localStorage.getItem(K))||{}}catch(e){d={}}d.t=d.t||{};d.t.ajustes=d.t.ajustes||[{id:1,precio_mes:4900,precio_anio:39900,prueba_dias:7,pagos:true,mantenimiento:false,mensaje_mant:'Mantenimiento'}];['avisos','suscripciones','respaldos','reportes'].forEach(k=>d.t[k]=d.t[k]||[]);d.admins=d.admins||[];d.users=d.users||[];return d},G=d=>localStorage.setItem(K,JSON.stringify(d));
 window.__sb={get db(){return L()},inv:null,otp:null,resp:uid=>(L().t.respaldos.find(r=>r.user_id===uid)||{}).datos};
 function Q(t){const q={f:[],op:'select',row:null,ord:null,lim:null,one:false};const run=()=>{const d=L();let R=d.t[t];const m=r=>q.f.every(([c,v])=>r[c]===v);
- if(q.op==='insert'){const r={id:(R.reduce((a,x)=>Math.max(a,x.id||0),0)+1),activo:true,creado:new Date().toISOString(),...q.row};R.push(r);G(d);return {data:null}}
+ if(q.op==='insert'){const r={id:(R.reduce((a,x)=>Math.max(a,x.id||0),0)+1),activo:true,creado:new Date().toISOString(),...(t==='reportes'?{estado:'nuevo'}:{}),...q.row};R.push(r);G(d);return {data:null}}
  if(q.op==='upsert'){const k=q.row.user_id!=null?'user_id':'id';const ex=R.find(r=>r[k]===q.row[k]);if(ex)Object.assign(ex,q.row);else R.push({...q.row});d.subidas=(d.subidas||0)+1;G(d);return {data:null}}
- if(q.op==='update'){if(t==='ajustes'&&!d.admins.includes(ses()?.user.email))return {error:{message:'rls'}};R.filter(m).forEach(r=>Object.assign(r,q.row));G(d);return {data:null}}
+ if(q.op==='update'){if((t==='ajustes'||t==='reportes')&&!d.admins.includes(ses()?.user.email))return {error:{message:'rls'}};R.filter(m).forEach(r=>Object.assign(r,q.row));G(d);return {data:null}}
  if(q.op==='delete'){d.t[t]=R.filter(r=>!m(r));G(d);return {data:null}}
  let out=R.filter(m);if(q.ord)out=out.slice().sort((a,b)=>(a[q.ord.c]>b[q.ord.c]?1:-1)*(q.ord.asc?1:-1));if(q.lim)out=out.slice(0,q.lim);return {data:q.one?(out[0]||null):out}};
  const b={select(){return b},eq(c,v){q.f.push([c,v]);return b},order(c,o){q.ord={c,asc:!(o&&o.ascending===false)};return b},limit(n){q.lim=n;return b},maybeSingle(){q.one=true;return Promise.resolve(run())},
@@ -1048,9 +1048,10 @@ let S0=L().ses||null;const ses=()=>S0;
 window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:S0}}),onAuthStateChange(){},signInWithOtp:async a=>{if(a.options&&a.options.shouldCreateUser===false&&!L().users.find(u=>u.email===a.email))return {error:{message:'Signups not allowed for otp'}};__sb.otp=a.email;return {}},
   verifyOtp:async a=>{if(a.token!=='123456')return {error:{message:'x'}};S0={user:{id:'u-'+a.email,email:a.email},access_token:'at-'+a.email,refresh_token:'rt-'+a.email};__sb.codigos=(__sb.codigos||0)+1;const d=L();d.ses=S0;if(!d.users.find(u=>u.email===a.email))d.users.push({email:a.email,creado:new Date().toISOString()});G(d);return {data:{session:S0}}},
   signOut:async()=>{S0=null;const d=L();d.ses=null;G(d)},stopAutoRefresh(){},
+  signInWithPassword:async a=>{if(a.email!=='revisor@ejemplo.com'||a.password!=='Clave-Prueba-1')return {error:{message:'Invalid login credentials'}};S0={user:{id:'u-'+a.email,email:a.email},access_token:'at-'+a.email,refresh_token:'rt-'+a.email};const d=L();d.ses=S0;if(!d.users.find(u=>u.email===a.email))d.users.push({email:a.email,creado:new Date().toISOString()});G(d);return {data:{session:S0}}},
   setSession:async t=>{const m=/^rt-(.+)$/.exec(t.refresh_token||'');if(!m)return {error:{message:'invalid refresh token'}};S0={user:{id:'u-'+m[1],email:m[1]},access_token:t.access_token,refresh_token:t.refresh_token};const d=L();d.ses=S0;G(d);return {data:{session:S0}}}},
   from:Q,
-  rpc:async(n,p)=>{const d=L(),adm=!!S0&&d.admins.includes(S0.user.email);if(n==='es_admin')return {data:adm};if(n==='registrar_uso'){d.disp=d.disp||{};d.disp[p.p_disp]=p.p_plat;d.ev=d.ev||{};for(const k in p.p_ev)d.ev[k]=(d.ev[k]||0)+p.p_ev[k];if(S0){d.act=d.act||{};d.act[S0.user.email]=(d.act[S0.user.email]||0)+(p.p_ev.abrir||0)}G(d);return {data:null}}if(!adm)return {error:{message:'solo administrador'}};
+  rpc:async(n,p)=>{const d=L(),adm=!!S0&&d.admins.includes(S0.user.email);if(n==='es_admin')return {data:adm};if(n==='borrar_mi_cuenta'){if(!S0)return {error:{message:'inicia sesión primero'}};const id=S0.user.id;d.t.respaldos=d.t.respaldos.filter(r=>r.user_id!==id);d.t.suscripciones=d.t.suscripciones.filter(r=>r.user_id!==id);d.users=d.users.filter(u=>'u-'+u.email!==id);d.borradas=(d.borradas||0)+1;G(d);return {data:null}}if(n==='registrar_uso'){d.disp=d.disp||{};d.disp[p.p_disp]=p.p_plat;d.ev=d.ev||{};for(const k in p.p_ev)d.ev[k]=(d.ev[k]||0)+p.p_ev[k];if(S0){d.act=d.act||{};d.act[S0.user.email]=(d.act[S0.user.email]||0)+(p.p_ev.abrir||0)}G(d);return {data:null}}if(!adm)return {error:{message:'solo administrador'}};
    const hoy=new Date().toISOString().slice(0,10),sus=d.t.suscripciones;
    if(n==='admin_resumen')return {data:{total:d.users.length,nuevos7:d.users.length,activos7:d.users.length,pro:sus.filter(s=>s.pro_hasta>=hoy).length,pagando:0,porDia:[{d:hoy,n:d.users.length}],usuarios:d.users.map(u=>{const s=sus.find(x=>x.user_id==='u-'+u.email)||{};return {email:u.email,creado:u.creado,ultimo:u.creado,pro_hasta:s.pro_hasta||null,estado:s.estado||null,vehiculos:0,nombre:null}})}};
    if(n==='admin_estadisticas'){const ev=d.ev||{},hoy=new Date().toISOString().slice(0,10),pl={};Object.values(d.disp||{}).forEach(x=>pl[x]=(pl[x]||0)+1);const arr=f=>Object.entries(ev).filter(([k])=>f(k)).map(([k,n])=>({k:k.startsWith('sec_')?k.slice(4):k,n})).sort((a,b)=>b.n-a.n);const nd=Object.keys(d.disp||{}).length;
@@ -1374,6 +1375,65 @@ def _(b):
     ir(pg, "cuenta"); pg.click("[data-act='nube:cambiar|jefe@ejemplo.com']"); check(espera_texto(pg, "main", "Dar o quitar Pro"), "no volvió al panel")
     check(pg.evaluate("__sb.codigos") == codigos, "pidió código al cambiar")
     check(pg.evaluate("window.__moto.S.vehs.length") == 0, "el admin ve los vehículos del usuario")
+    check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("NUBE", "REP-01", "Reportar un problema: llega al panel, el admin responde y el usuario ve la respuesta")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"]}))
+    entrar_codigo(pg, "ana@ejemplo.com", "Ana"); moto(pg, presets=False); ir(pg, "tanqueos")
+    pg.click("header [data-act=menu]"); pg.click(".menuCaja [data-act=reportar]"); pg.wait_for_selector("#repMsg")
+    pg.click("[data-act='nube:repenviar']"); check(espera_texto(pg, ".dlg .msg", "mínimo 5"), "envió vacío")
+    pg.select_option("#repTipo", "fallo"); pg.fill("#repMsg", "Al guardar un tanqueo se queda cargando"); pg.click("[data-act='nube:repenviar']")
+    pg.wait_for_selector(".ov", state="detached")
+    r = pg.evaluate("__sb.db.t.reportes[0]"); check(r["mensaje"].startswith("Al guardar") and r["seccion"] == "tanqueos" and r["email"] == "ana@ejemplo.com" and r["version"] and r["plataforma"] == "computador", r)
+    ir(pg, "cuenta"); check(espera_texto(pg, "main", "Tus reportes") and "recibido" in pg.inner_text("main").lower(), "el usuario no ve su reporte: " + pg.inner_text("main")[-600:])
+    pg.click("[data-act='nube:agregar']"); entrar_codigo(pg, "jefe@ejemplo.com", "Jefe")
+    check(espera_texto(pg, "main", "Reportes de usuarios") and "1 nuevo" in pg.inner_text("main"), "el admin no ve el reporte")
+    rid = r["id"]; pg.fill(f"#rr{rid}", "Ya lo arreglamos, actualiza la app."); pg.click(f"[data-act='nube:admrepresp|{rid}']")
+    check(espera_texto(pg, "main .msg", "Respuesta enviada"), "no respondió")
+    pg.click("text=⇄ Cambiar a mi cuenta de usuario"); pg.click("[data-act='nube:cambiar|ana@ejemplo.com']")
+    pg.wait_for_function("window.__moto.S.cuenta&&window.__moto.S.cuenta.correo==='ana@ejemplo.com'")
+    ir(pg, "cuenta"); check(espera_texto(pg, "main", "Ya lo arreglamos") and "resuelto" in pg.inner_text("main").lower(), "el usuario no ve la respuesta")
+    check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("NUBE", "DEL-01", "Eliminar mi cuenta: pide escribir ELIMINAR, borra la cuenta y los datos de la nube y del teléfono")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = con_nube(b); entrar_codigo(pg, "borrar@ejemplo.com", "Borrar"); moto(pg, presets=False); tanquear(pg, 10000, 20000, 2)
+    pg.wait_for_function("__sb.resp('u-borrar@ejemplo.com')?.vehs?.length===1", timeout=8000)
+    ir(pg, "cuenta"); pg.click("[data-act=borrarcuenta]"); pg.fill("#cfBorrar", "borrar"); pg.click("[data-act=borrarcuenta2]")
+    check(espera_texto(pg, "main", "Escribe ELIMINAR"), "borró sin confirmar")
+    pg.fill("#cfBorrar", "ELIMINAR"); pg.once("dialog", lambda d: d.accept()); pg.click("[data-act=borrarcuenta2]")
+    pg.wait_for_selector("#nbCorreo")
+    check(pg.evaluate("__sb.resp('u-borrar@ejemplo.com')") is None and pg.evaluate("__sb.db.borradas") == 1, "quedaron datos en la nube")
+    check(pg.evaluate("localStorage.getItem('motoApp2')") is None, "quedaron datos en el teléfono")
+    check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("NUBE", "REV-01", "Cuenta de revisión: entrar con correo y contraseña (para los revisores de Google)")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = con_nube(b); pg.wait_for_selector("#nbCorreo"); pg.click("[data-act='nube:conclave|1']"); pg.wait_for_selector("#nbClave")
+    pg.fill("#nbCorreo", "revisor@ejemplo.com"); pg.fill("#nbClave", "mala"); pg.click("[data-act='nube:clave']")
+    check(espera_texto(pg, ".msg", "incorrectos"), "aceptó contraseña mala")
+    pg.fill("#nbClave", "Clave-Prueba-1"); pg.click("[data-act='nube:clave']"); pg.wait_for_selector("#mMar")
+    check(S(pg)["cuenta"]["correo"] == "revisor@ejemplo.com", S(pg)["cuenta"]); check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("PRO", "PLAY-01", "App de Google Play: no muestra precios ni pagos externos, pero respeta el Pro que la cuenta ya tiene")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, service_workers="block", user_agent="Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/140 Mobile VehiXAndroid/1 VehiXPlay/1")
+    ctx.route("**/fonts.{googleapis,gstatic}.com/**", lambda r: r.abort())
+    ctx.route("**/config.js", lambda r: r.fulfill(body="window.VEHIX_CFG={}", content_type="application/javascript"))
+    pg = ctx.new_page(); pg._errs = []; pg.on("pageerror", lambda e: pg._errs.append(str(e)))
+    registrar(pg); moto(pg, presets=False)
+    ir(pg, "pro"); t = pg.inner_text("main"); check("$4.900" not in t and "Mercado Pago" not in t and pg.locator("[data-act^=suscribir]").count() == 0, t[:500])
+    check("Prueba gratis activa" in t and "Disfruta tus funciones Pro" in t, t[:500])
+    sin_prueba(pg); ir(pg, "pro"); t = pg.inner_text("main"); check("no están disponibles en esta versión" in t and "$39.900" not in t, t[:500])
     check(not pg._errs, pg._errs); ctx.close()
 
 # =====================================================================

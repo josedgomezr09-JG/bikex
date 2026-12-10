@@ -238,6 +238,8 @@ const datos=()=>{sync();return {v:3,ts:S.ts,cuenta:S.cuenta,vehs:S.vehs,act:S.ac
 function nuevoVeh(f,presets){f.kmFecha=f.km==null?'':hoy();const v={id:uid(),ficha:f,items:[],hist:[],tanq:[],lujos:[],lavadas:[]};S.vehs.push(v);S.act=v.id;enlazar();if(presets)cargarPresets(f.km,f.tipo);return v}
 function alertasDe(v){sync();const a0=S.act;S.act=v.id;enlazar();const A=alertas();S.act=a0;enlazar();return A}
 let menuAb=false;
+const VERSION='3.1';
+window.__vehixErrores=[];window.addEventListener('error',e=>{try{window.__vehixErrores.push((e.message||'')+' @'+String(e.filename||'').split('/').pop()+':'+e.lineno);window.__vehixErrores=window.__vehixErrores.slice(-5)}catch(x){}});window.addEventListener('unhandledrejection',e=>{try{window.__vehixErrores.push('promesa: '+String(e.reason&&e.reason.message||e.reason).slice(0,200));window.__vehixErrores=window.__vehixErrores.slice(-5)}catch(x){}});
 let S=vacio(),ref=null,modo='local',sesion=false,modal=null,filtro='Todos',msgs={},cargado=false;
 let writing=false,dirty=false,wT=null,remoto=null;
 
@@ -493,9 +495,10 @@ const uso=n=>{try{window.dispatchEvent(new CustomEvent('vehix:uso',{detail:n}))}
 function aplicarAjustes(a){if(!a)return;PRO.mes=+a.precio_mes||PRO.mes;PRO.anio=+a.precio_anio||PRO.anio;PRO.prueba=a.prueba_dias==null?PRO.prueba:+a.prueba_dias;CFG.pagos=!!a.pagos;
  if(['normal','gratis','apagado'].includes(a.pro_modo))PRO.modo=a.pro_modo;if(a.pro_funciones&&typeof a.pro_funciones==='object')PRO.f={...PRO.f,...a.pro_funciones};
  if(cargado&&location.hash==='#pro'&&PRO.modo==='apagado')location.hash='inicio'}
+const PLAY=/VehiXPlay/.test(navigator.userAgent); // app descargada de Google Play: allí no se venden suscripciones con pagos externos
 const durPrueba=()=>PRO.prueba===30?'1 mes':PRO.prueba%30===0?(PRO.prueba/30)+' meses':PRO.prueba+' días'; // texto de la prueba gratis
 const funcion=k=>PRO.modo!=='apagado'&&PRO.f[k]!==false; // la función existe en la app (aunque esté bloqueada por Pro)
-window.vehixApp={aplicarAjustes,entrarNube,cambiarA,nombre:()=>(S.cuenta&&S.cuenta.nombre)||'',salirLocal,traerNube,ts:()=>S.ts||0,sesion:()=>sesion&&!!S.cuenta,render:()=>render(),datos:()=>datos(),proInfo:()=>proInfo(),correo:()=>(S&&S.cuenta&&S.cuenta.correo)||'',setPro,restaurar(N){if(!N||!Array.isArray(N.vehs)||!N.vehs.length)throw new Error('respaldo inválido');S.vehs=N.vehs;S.act=N.act;normalizar();save()}};
+window.vehixApp={cerrarModal:()=>cerrar(),version:()=>VERSION,plataforma:()=>/VehiXPlay/.test(navigator.userAgent)?'android-play':/VehiXAndroid/.test(navigator.userAgent)?'android-apk':/iPhone|iPad/.test(navigator.userAgent)?'iphone':/Android/.test(navigator.userAgent)?'android-web':'computador',aplicarAjustes,entrarNube,cambiarA,nombre:()=>(S.cuenta&&S.cuenta.nombre)||'',salirLocal,traerNube,ts:()=>S.ts||0,sesion:()=>sesion&&!!S.cuenta,render:()=>render(),datos:()=>datos(),proInfo:()=>proInfo(),correo:()=>(S&&S.cuenta&&S.cuenta.correo)||'',setPro,restaurar(N){if(!N||!Array.isArray(N.vehs)||!N.vehs.length)throw new Error('respaldo inválido');S.vehs=N.vehs;S.act=N.act;normalizar();save()}};
 const proTag='<span class="tag pro">PRO</span>';
 const candado=(t,s)=>`<div class="card lock"><div class="row" style="gap:12px;flex-wrap:nowrap"><span style="font-size:28px" aria-hidden="true">🔒</span><div><b>${t}</b> ${proTag}<div class="sm mut">${s}</div></div></div><div class="acts"><a class="pill" href="#pro" style="border-color:var(--acc2)">Desbloquear con VehiX Pro</a></div></div>`;
 // Fotos de facturas: comprimidas y guardadas en IndexedDB de este teléfono
@@ -570,17 +573,17 @@ function vPro(){
  return `<section class="dash" style="text-align:center;justify-items:center"><img src="logo.png" alt="" width="96" height="96" style="border-radius:22px"><h1>VehiX <span class="blue">Pro</span></h1><p class="mut" style="margin:0">Todo lo de VehiX, más herramientas para cuidar tu vehículo y tu bolsillo.</p>
  ${p?`<span class="tag ok" style="font-size:15px;padding:6px 14px">${p.tipo==='gratis'?'🎉 VehiX Pro está gratis para todos por ahora':p.tipo==='pro'?'✅ Eres Pro hasta el '+fF(p.hasta):'✅ Prueba gratis activa hasta el '+fF(p.hasta)}</span>`:''}</section>
  <div class="vlist" style="margin-top:16px">${ben.map(([i,t,s,pr])=>`<div class="vit" style="cursor:default"><span style="font-size:26px" aria-hidden="true">${i}</span><span><b>${t}</b>${pr?' <span class="tag info">Muy pronto</span>':''}<br><span class="sm mut">${s}</span></span><span></span></div>`).join('')}</div>
- ${PRO.modo==='gratis'?'':`<div class="planes"><button class="plan" data-act="suscribir:mes"><span class="sm mut">Mensual</span><b>${cop(PRO.mes)}</b><span class="sm mut">al mes</span></button>
+ ${PRO.modo==='gratis'?'':PLAY?`<p class="sm mut" style="text-align:center;margin-top:16px">${p?'Disfruta tus funciones Pro.':'Las suscripciones a VehiX Pro no están disponibles en esta versión de la app.'}</p>`:`<div class="planes"><button class="plan" data-act="suscribir:mes"><span class="sm mut">Mensual</span><b>${cop(PRO.mes)}</b><span class="sm mut">al mes</span></button>
  <button class="plan on" data-act="suscribir:anio">${PRO.anio<PRO.mes*12?`<span class="tag ok">Ahorra ${Math.round((1-PRO.anio/(PRO.mes*12))*100)}%</span>`:''}<span class="sm mut">Anual</span><b>${cop(PRO.anio)}</b><span class="sm mut">al año · ${cop(PRO.anio/12)} al mes</span></button></div>
  ${!c.pruebaUsada&&!p&&PRO.prueba>0?`<button class="pri" style="width:100%;margin-top:12px" data-act="prueba">Probar ${durPrueba()} gratis</button>`:''}`}
  <div class="msg" style="margin-top:10px">${esc(msgs.pro||'')}</div>
  ${window.vehixNube?vehixNube.html():''}
- <p class="sm mut" style="text-align:center">Pago seguro con Mercado Pago. Cancela cuando quieras. Al suscribirte aceptas los <a href="terminos.html">Términos</a> y la <a href="privacidad.html">Política de privacidad</a>.</p>`;
+ ${PLAY||PRO.modo==='gratis'?'':`<p class="sm mut" style="text-align:center">Pago seguro con Mercado Pago. Cancela cuando quieras. Al suscribirte aceptas los <a href="terminos.html">Términos</a> y la <a href="privacidad.html">Política de privacidad</a>.</p>`}`;
 }
 
 // ---------- vistas de acceso ----------
 function vAuth(){
- if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v3.0 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
+ if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v3.1 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
  const reg=!S.cuenta;
  return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">
  <h1>${reg?'Crea tu cuenta':'Iniciar sesión'}</h1>
@@ -600,7 +603,7 @@ function vAuth(){
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Entrar</button>
    <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
- <p class="note">VehiX v3.0 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ <p class="note">VehiX v3.1 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
  </div></main>${modal?modal.html:''}`;
 }
 function camposMoto(m){
@@ -717,7 +720,16 @@ function vCuenta(){
  <section class="dash"><div><div class="mut sm">Sesión iniciada como</div><h2 style="margin:4px 0 0">${esc(S.cuenta.nombre)}</h2><div class="mut">${esc([S.cuenta.correo,S.cuenta.celular].filter(Boolean).join(' · ')||'@'+S.cuenta.usuario)}</div></div>
  <p class="sm mut" style="margin:0">${modo==='nube'?'Tus datos están guardados en tu cuenta de Claude: privados y sincronizados entre tu celular y tu computador.':'Tus datos están guardados en este navegador de este computador. Haz respaldos de vez en cuando (abajo).'}</p>
  <p class="sm mut" style="margin:0">La sesión queda abierta en este dispositivo hasta que toques Cerrar sesión.</p>
- <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">VehiX v3.0 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></span></div></section>
+ <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">VehiX v3.1 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></span></div></section>
+ <h2 style="margin-top:34px">Ayuda y reportes</h2>
+ <div class="card" style="display:grid;gap:10px"><p class="sm mut" style="margin:0">¿Algo no funciona o tienes una idea? Cuéntanos y lo revisamos.</p>
+  <div class="acts"><button class="pri" data-act="reportar">🐞 Reportar un problema</button></div>${window.vehixNube?vehixNube.misReportesHTML():''}</div>
+ <h2 style="margin-top:34px">Eliminar mi cuenta</h2>
+ <div class="card" style="border-color:rgba(255,92,92,.45);display:grid;gap:10px">
+  <p class="sm mut" style="margin:0">Borra para siempre tu cuenta y todos tus datos: vehículos, mantenimientos, tanqueos, lujos, lavadas, fotos de facturas y tu suscripción. No se puede deshacer.${S.cuenta.proEstado==='authorized'?' <b>Si pagas VehiX Pro, cancela también la suscripción en tu app de Mercado Pago.</b>':''}</p>
+  ${msgs.borrarCta?`<label>Para confirmar, escribe <b>ELIMINAR</b><input id="cfBorrar" autocapitalize="characters" autocomplete="off"></label>
+  <div class="acts"><button class="ghost red" data-act="borrarcuenta2">Eliminar mi cuenta para siempre</button><button class="ghost" data-act="borrarcuenta0">Cancelar</button></div>`:`<div class="acts"><button class="ghost red" data-act="borrarcuenta">Eliminar mi cuenta…</button></div>`}
+  <div class="msg" role="status">${esc(msgs.borrarMsg||'')}</div></div>
  ${PRO.modo==='apagado'?'':`<a class="card" href="#pro" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;border-color:var(--acc2);margin-top:16px"><span style="font-size:28px" aria-hidden="true">⭐</span><span><b>VehiX Pro</b> ${proTag}<br><span class="sm mut">${proInfo()?(proInfo().tipo==='gratis'?'Gratis para todos por ahora 🎉':(proInfo().tipo==='pro'?'Activo hasta el ':'Prueba gratis hasta el ')+fF(proInfo().hasta)):'Gráficas de gastos, historial en PDF y fotos de facturas'}</span></span></a>`}
  <h2>Notificaciones</h2>
  <div class="card"><p class="sm mut" style="margin-top:0">${notiPerm()==='granted'?(NAT()?'✅ Activadas. Te aviso de cambios vencidos o próximos, SOAT y técnico-mecánica, una vez al día por alerta, aunque la app esté cerrada.':'✅ Activadas. Te avisaré de cambios vencidos o próximos, SOAT y técnico-mecánica (una vez al día por alerta) mientras la app o el navegador estén abiertos.'):'Actívalas para recibir avisos de cambios vencidos o próximos, SOAT y técnico-mecánica.'}</p>
@@ -765,7 +777,7 @@ function render(){
  <nav class="tabs" aria-label="Secciones">${navA()}</nav>
  <a class="av" href="#cuenta" title="Cuenta" aria-label="Cuenta" style="text-decoration:none">${esc(S.cuenta.nombre.trim().charAt(0).toUpperCase()||'U')}</a></div></header>
  <main class="wrap">${msgs.global?`<div class="al warn"><span>${ic('alert')}</span><div class="s">${esc(msgs.global)}</div><button class="ghost" data-act="cerrarAviso">OK</button></div>`:''}${body}</main>
- ${menuAb?`<div class="menuFondo" data-act="menu" aria-hidden="true"></div><nav class="menuCaja" id="menuSec" aria-label="Menú de secciones"><div class="between" style="margin-bottom:10px"><span class="brand"><img src="logo-64.png" alt="" width="34" height="34"><span>Vehi<span class="x">X</span></span></span><button class="ghost" data-act="menu" aria-label="Cerrar menú" style="width:44px;height:44px;padding:0">✕</button></div>${navA()}<a href="#cuenta" class="${tab==='cuenta'?'on':''}"><span aria-hidden="true" style="width:22px;text-align:center">👤</span><span>Cuenta</span></a></nav>`:''}${modal?modal.html:''}`;
+ ${menuAb?`<div class="menuFondo" data-act="menu" aria-hidden="true"></div><nav class="menuCaja" id="menuSec" aria-label="Menú de secciones"><div class="between" style="margin-bottom:10px"><span class="brand"><img src="logo-64.png" alt="" width="34" height="34"><span>Vehi<span class="x">X</span></span></span><button class="ghost" data-act="menu" aria-label="Cerrar menú" style="width:44px;height:44px;padding:0">✕</button></div>${navA()}<a href="#cuenta" class="${tab==='cuenta'?'on':''}"><span aria-hidden="true" style="width:22px;text-align:center">👤</span><span>Cuenta</span></a><a href="#cuenta" data-act="reportar"><span aria-hidden="true" style="width:22px;text-align:center">🐞</span><span>Reportar un problema</span></a></nav>`:''}${modal?modal.html:''}`;
  const hd=$('header.top');if(hd)document.documentElement.style.setProperty('--hdr',hd.offsetHeight+'px');
 }
 
@@ -841,8 +853,21 @@ document.addEventListener('click',async e=>{
  if(k==='foto'){const d=await fotoGet(id).catch(()=>null);return abrir(`<div class="ov" role="dialog" aria-modal="true" aria-label="Factura"><div class="dlg"><h2 style="margin:0">Factura</h2>${d?`<img src="${esc(d)}" alt="Foto de la factura" style="width:100%;border-radius:12px">`:'<p class="mut">La foto no está en este teléfono.</p>'}<div class="acts"><button class="ghost" data-act="cerrar">Cerrar</button></div></div></div>`,'foto')}
  if(k==='nube'){if(window.vehixNube)await vehixNube.accion(id);return}
  if(k==='prueba'){if(S.cuenta.pruebaUsada)return;uso('prueba');S.cuenta.pruebaHasta=sumarDias(hoy(),PRO.prueba);S.cuenta.pruebaUsada=true;msgs.pro='¡Listo! Tienes VehiX Pro gratis hasta el '+fF(S.cuenta.pruebaHasta)+'.';return save()}
- if(k==='suscribir'){uso('ver_pago_'+id);if(CFG.pagos&&typeof window.vehixIniciarPago==='function')return window.vehixIniciarPago(id);msgs.pro='Los pagos con Mercado Pago se activan muy pronto. Mientras tanto disfruta tu prueba gratis de '+durPrueba()+'.';return render()}
+ if(k==='suscribir'){if(PLAY)return;uso('ver_pago_'+id);if(CFG.pagos&&typeof window.vehixIniciarPago==='function')return window.vehixIniciarPago(id);msgs.pro='Los pagos con Mercado Pago se activan muy pronto. Mientras tanto disfruta tu prueba gratis de '+durPrueba()+'.';return render()}
  if(k==='menu'){menuAb=!menuAb;return render()}
+ if(k==='reportar'){if(e&&e.preventDefault)e.preventDefault();menuAb=false;const sec=(location.hash.slice(1)||'inicio');
+  if(window.vehixNube)return abrir(vehixNube.reporteForm(sec),'reporte');
+  location.href='mailto:vehix.app1@gmail.com?subject='+encodeURIComponent('Reporte VehiX '+VERSION)+'&body='+encodeURIComponent('Sección: '+sec+'\nCuéntanos qué pasó:\n');return render()}
+ if(k==='borrarcuenta'){msgs.borrarCta=1;msgs.borrarMsg='';return render()}
+ if(k==='borrarcuenta0'){msgs.borrarCta=0;msgs.borrarMsg='';return render()}
+ if(k==='borrarcuenta2'){
+  if((($('#cfBorrar')||{}).value||'').trim().toUpperCase()!=='ELIMINAR'){msgs.borrarMsg='Escribe ELIMINAR para confirmar.';return render()}
+  msgs.borrarMsg='Eliminando…';render();
+  if(window.vehixNube&&vehixNube.conectado()){const r=await vehixNube.eliminarCuenta();if(r!=='ok'){msgs.borrarMsg=r;return render()}}
+  try{indexedDB.deleteDatabase('vehix-fotos')}catch(e){}
+  try{['motoBio','motoNotif'].forEach(x=>localStorage.removeItem(x))}catch(e){}
+  salirLocal();alert('Tu cuenta y tus datos fueron eliminados.');return;
+ }
  if(k==='cerrar')return cerrar();
  if(k==='cerrarAviso'){msgs.global='';return render()}
  if(k==='delit'){if(!msgs.delit){msgs.delit=1;modal.html=itemForm(byId(modal.id));return render()}S.items=S.items.filter(x=>x.id!==modal.id);modal=null;msgs.delit=0;return save()}
