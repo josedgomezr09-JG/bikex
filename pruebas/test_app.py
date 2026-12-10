@@ -1046,8 +1046,9 @@ function Q(t){const q={f:[],op:'select',row:null,ord:null,lim:null,one:false};co
   insert(r){q.op='insert';q.row=r;return b},update(r){q.op='update';q.row=r;return b},delete(){q.op='delete';return b},upsert(r){q.op='upsert';q.row=r;return Promise.resolve(run())},then(ok,no){return Promise.resolve(run()).then(ok,no)}};return b}
 let S0=L().ses||null;const ses=()=>S0;
 window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:S0}}),onAuthStateChange(){},signInWithOtp:async a=>{if(a.options&&a.options.shouldCreateUser===false&&!L().users.find(u=>u.email===a.email))return {error:{message:'Signups not allowed for otp'}};__sb.otp=a.email;return {}},
-  verifyOtp:async a=>{if(a.token!=='123456')return {error:{message:'x'}};S0={user:{id:'u-'+a.email,email:a.email}};const d=L();d.ses=S0;if(!d.users.find(u=>u.email===a.email))d.users.push({email:a.email,creado:new Date().toISOString()});G(d);return {data:{session:S0}}},
-  signOut:async()=>{S0=null;const d=L();d.ses=null;G(d)}},
+  verifyOtp:async a=>{if(a.token!=='123456')return {error:{message:'x'}};S0={user:{id:'u-'+a.email,email:a.email},access_token:'at-'+a.email,refresh_token:'rt-'+a.email};__sb.codigos=(__sb.codigos||0)+1;const d=L();d.ses=S0;if(!d.users.find(u=>u.email===a.email))d.users.push({email:a.email,creado:new Date().toISOString()});G(d);return {data:{session:S0}}},
+  signOut:async()=>{S0=null;const d=L();d.ses=null;G(d)},stopAutoRefresh(){},
+  setSession:async t=>{const m=/^rt-(.+)$/.exec(t.refresh_token||'');if(!m)return {error:{message:'invalid refresh token'}};S0={user:{id:'u-'+m[1],email:m[1]},access_token:t.access_token,refresh_token:t.refresh_token};const d=L();d.ses=S0;G(d);return {data:{session:S0}}}},
   from:Q,
   rpc:async(n,p)=>{const d=L(),adm=!!S0&&d.admins.includes(S0.user.email);if(n==='es_admin')return {data:adm};if(n==='registrar_uso'){d.disp=d.disp||{};d.disp[p.p_disp]=p.p_plat;d.ev=d.ev||{};for(const k in p.p_ev)d.ev[k]=(d.ev[k]||0)+p.p_ev[k];if(S0){d.act=d.act||{};d.act[S0.user.email]=(d.act[S0.user.email]||0)+(p.p_ev.abrir||0)}G(d);return {data:null}}if(!adm)return {error:{message:'solo administrador'}};
    const hoy=new Date().toISOString().slice(0,10),sus=d.t.suscripciones;
@@ -1355,6 +1356,24 @@ def _(b):
     pg.wait_for_selector("input[name=proModo][value=gratis]"); pg.check("input[name=proModo][value=gratis]"); pg.uncheck("#pf_fotos")
     pg.click("[data-act='nube:ajpro']"); check(espera_texto(pg, "main .msg", "Pro gratis para todos"), "no guardó el modo")
     a = pg.evaluate("__sb.db.t.ajustes[0]"); check(a["pro_modo"] == "gratis" and a["pro_funciones"]["fotos"] is False and a["pro_funciones"]["pdf"] is True, a)
+    check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("NUBE", "NB-05", "Cambiar de cuenta sin cerrar sesión: usuario ⇄ administrador, cada uno con sus datos y sin pedir código")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"]}))
+    entrar_codigo(pg, "jose@ejemplo.com", "José"); moto(pg, presets=False); tanquear(pg, 10000, 20000, 2)
+    ir(pg, "cuenta"); check(espera_texto(pg, "main", "Cuentas en este teléfono"), "no aparece el selector")
+    pg.click("[data-act='nube:agregar']"); entrar_codigo(pg, "jefe@ejemplo.com", "Jefe")
+    check(espera_texto(pg, "main", "Dar o quitar Pro"), "no entró al panel")
+    codigos = pg.evaluate("__sb.codigos")
+    pg.click("text=⇄ Cambiar a mi cuenta de usuario"); pg.click("[data-act='nube:cambiar|jose@ejemplo.com']")
+    pg.wait_for_function("window.__moto.S.cuenta&&window.__moto.S.cuenta.correo==='jose@ejemplo.com'&&window.__moto.S.tanq.length===1", timeout=8000)
+    check("Hola, José" in pg.inner_text("main"), pg.inner_text("main")[:200])
+    ir(pg, "cuenta"); pg.click("[data-act='nube:cambiar|jefe@ejemplo.com']"); check(espera_texto(pg, "main", "Dar o quitar Pro"), "no volvió al panel")
+    check(pg.evaluate("__sb.codigos") == codigos, "pidió código al cambiar")
+    check(pg.evaluate("window.__moto.S.vehs.length") == 0, "el admin ve los vehículos del usuario")
     check(not pg._errs, pg._errs); ctx.close()
 
 # =====================================================================

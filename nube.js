@@ -57,6 +57,49 @@
   window.addEventListener('hashchange', contarSeccion);
   async function cargarEstadisticas() { const { data, error } = await sb.rpc('admin_estadisticas'); if (!error) st.est = data; else st.estErr = error.message; }
 
+  // ---- Varias cuentas en el mismo teléfono (cambiar sin cerrar sesión) ----
+  const CUENTAS = 'vehix-cuentas';
+  const guardadas = () => { try { return JSON.parse(localStorage.getItem(CUENTAS)) || []; } catch (e) { return []; } };
+  const guardarLista = L => { try { localStorage.setItem(CUENTAS, JSON.stringify(L.slice(0, 6))); } catch (e) {} };
+  function recordarCuenta(ses, extra) {
+    if (!ses || !ses.user || !ses.refresh_token) return;
+    const L = guardadas().filter(c => c.email !== ses.user.email);
+    const prev = guardadas().find(c => c.email === ses.user.email) || {};
+    L.unshift({ email: ses.user.email, nombre: (extra && extra.nombre) || prev.nombre || '', admin: extra && 'admin' in extra ? extra.admin : !!prev.admin, at: ses.access_token, rt: ses.refresh_token });
+    guardarLista(L);
+  }
+  async function cambiarCuenta(email) {
+    const c = guardadas().find(x => x.email === email);
+    if (!c || (st.sesion && st.sesion.user.email === email)) return;
+    if (!navigator.onLine) return aviso('Necesitas internet para cambiar de cuenta.');
+    st.msg = 'Cambiando a ' + email + '…'; pintar();
+    clearTimeout(tSubir);
+    try { await subir(); } catch (e) {}
+    try { const { data } = await sb.auth.getSession(); if (data.session) recordarCuenta(data.session, { nombre: app().nombre(), admin: st.admin }); } catch (e) {}
+    const { data, error } = await sb.auth.setSession({ access_token: c.at, refresh_token: c.rt });
+    if (error || !data.session) {
+      guardarLista(guardadas().filter(x => x.email !== email));
+      st.msg = 'La sesión de ' + email + ' venció. Entra otra vez con el código.'; return pintar();
+    }
+    st.sesion = data.session; st.adm = null; st.est = null; st.msg = '';
+    recordarCuenta(data.session);
+    await revisarAdmin();
+    let N = null; try { N = await leerNube(); } catch (e) {}
+    app().cambiarA(email, c.nombre, N);
+    await revisarPro(); pintar();
+  }
+  async function agregarCuenta() {
+    clearTimeout(tSubir);
+    try { await subir(); } catch (e) {}
+    try { const { data } = await sb.auth.getSession(); if (data.session) recordarCuenta(data.session, { nombre: app().nombre(), admin: st.admin }); } catch (e) {}
+    try { sb.auth.stopAutoRefresh(); } catch (e) {}   // el cliente viejo no debe renovar la sesión guardada
+    try { localStorage.removeItem('vehix-nube'); } catch (e) {}   // deja la sesión guardada en la lista, sin cerrarla
+    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'vehix-nube' } });
+    sb.auth.onAuthStateChange((_e, s) => { if (s) { st.sesion = s; recordarCuenta(s); } });
+    st.sesion = null; st.admin = false; st.adm = null; st.est = null; st.correo = ''; st.nombre = ''; st.msg = ''; st.esperandoCodigo = false; st.modo = 'entrar';
+    app().salirLocal();
+  }
+
   async function revisarAdmin() {
     if (!st.sesion) { st.admin = false; return; }
     const { data } = await sb.rpc('es_admin'); st.admin = data === true;
@@ -127,6 +170,7 @@
       const estadoPro = u => u.pro_hasta && u.pro_hasta >= new Date().toISOString().slice(0, 10)
         ? `<span class="tag ok">Pro${u.estado === 'regalo' ? ' regalo' : u.estado === 'authorized' ? ' pagando' : u.estado === 'prueba' ? ' prueba' : ''} · hasta ${fC(u.pro_hasta + 'T12:00')}</span>` : '<span class="tag">Gratis</span>';
       return `<div class="between"><h1 style="margin:0">Administrador</h1><button class="ghost" data-act="nube:admrecargar" aria-label="Actualizar datos">↻ Actualizar</button></div>${msg}
+      <details style="margin-top:12px"${guardadas().length > 1 ? '' : ''}><summary class="sm" style="cursor:pointer;min-height:44px;display:flex;align-items:center">⇄ Cambiar a mi cuenta de usuario</summary>${this.cuentasHTML()}</details>
       ${R ? `<div class="stats" style="margin-top:12px">${stat('Usuarios', R.total)}${stat('Nuevos (7 días)', R.nuevos7)}${stat('Activos (7 días)', R.activos7)}${stat('Con Pro', R.pro)}${stat('Pagando', R.pagando)}</div>
       ${pd.length ? `<div class="card" style="margin-top:12px"><span class="sm mut">Registros por día (últimos 14 días)</span><div style="display:flex;gap:4px;align-items:flex-end;height:70px;margin-top:8px">${pd.map(x => `<i title="${esc(x.d)}: ${x.n}" style="flex:1;background:var(--acc2);border-radius:3px 3px 0 0;height:${Math.max(6, x.n / mx * 100)}%"></i>`).join('')}</div></div>` : ''}` : '<p class="mut">Cargando datos…</p>'}
 
@@ -194,6 +238,17 @@
       if (st.sesion || !st.listo) return '';
       return `<div class="card" style="border-color:var(--acc2);display:grid;gap:10px;margin-bottom:16px"><b>☁️ Guarda tus datos en tu cuenta (gratis)</b><span class="sm mut" style="margin-top:-6px">Así no se pierden si cambias o pierdes el teléfono. Se suben los datos que ya tienes aquí.</span>${this.authHTML().replace(/<div role="tablist"[\s\S]*?<\/div>/, '').replace(/<h1>[^<]*<\/h1>/, '').replace(/<p class="mut" style="margin-top:-6px">[\s\S]*?<\/p>/, '').replace(/<label>Tu nombre[\s\S]*?<\/label>/, '').replace('>Crear cuenta<', '>Enviarme el código<')}</div>`;
     },
+    // Cuentas guardadas en este teléfono
+    cuentasHTML() {
+      if (!st.sesion) return '';
+      const yo = st.sesion.user.email, L = guardadas();
+      return `<div class="card" style="display:grid;gap:8px;margin-bottom:16px"><b>Cuentas en este teléfono</b>
+        ${L.map(c => `<div class="between" style="gap:8px;padding:8px 0;border-top:1px solid var(--line)"><span>${c.admin ? '🛠️' : '👤'} ${esc(c.nombre || c.email.split('@')[0])}<br><span class="sm mut">${esc(c.email)}</span></span>
+          ${c.email === yo ? '<span class="tag ok">En uso</span>' : `<button class="pri" data-act="nube:cambiar|${esc(c.email)}">Cambiar</button>`}</div>`).join('')}
+        <button class="ghost" data-act="nube:agregar">+ Agregar otra cuenta</button>
+        <span class="sm mut">Cambia entre tus cuentas sin cerrar sesión, por ejemplo tu cuenta personal y la de administrador. Cada una guarda sus propios datos.</span>
+        <div class="msg" role="status">${esc(st.msg)}</div></div>`;
+    },
     // Tarjeta en la pantalla VehiX Pro
     html() {
       if (!st.sesion) return '';
@@ -203,6 +258,8 @@
       try {
         const [cmd, a1, a2] = String(k).split('|');
         const admRes = async (p, ok) => { const { error } = await p; st.admMsg = error ? 'Error: ' + error.message : ok; if (!error) { st.adm = null; await Promise.all([cargarAdmin(), cargarPublico()]); } pintar(); };
+        if (cmd === 'cambiar') return cambiarCuenta(a1);
+        if (cmd === 'agregar') return agregarCuenta();
         if (cmd === 'visto') { const ya = vistos(); ya.push(+a1); try { localStorage.setItem(VISTOS, JSON.stringify(ya.slice(-50))); } catch (e) {} return pintar(); }
         if (cmd.startsWith('adm') || cmd.startsWith('av') || cmd.startsWith('aj')) {
           if (!st.admin) return;
@@ -262,6 +319,7 @@
           st.sesion = data.session; st.esperandoCodigo = false; st.msg = '';
           let N = null; try { N = await leerNube(); } catch (e) {}
           await revisarAdmin();
+          recordarCuenta(data.session, { nombre: st.nombre, admin: st.admin });
           app().entrarNube(st.correo, st.nombre, N);
           await revisarPro(); await subir(); return pintar();
         }
@@ -272,7 +330,9 @@
     async salir() {
       clearTimeout(tSubir);
       try { await subir(); } catch (e) {}
-      try { await sb.auth.signOut(); } catch (e) {}
+      const yo = st.sesion && st.sesion.user.email;
+      try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+      if (yo) guardarLista(guardadas().filter(c => c.email !== yo));
       st.sesion = null; st.admin = false; st.adm = null; st.correo = ''; st.nombre = ''; st.msg = '';
       app().salirLocal();
     }
@@ -297,7 +357,7 @@
     const { data } = await sb.auth.getSession(); st.sesion = data.session;
     await Promise.all([cargarPublico(), revisarAdmin().catch(() => {})]); st.listo = true;
     contar('abrir'); contarSeccion(); enviarUso();
-    sb.auth.onAuthStateChange((_e, s) => { if (s) st.sesion = s; });
+    sb.auth.onAuthStateChange((_e, s) => { if (s) { st.sesion = s; recordarCuenta(s); } });
     pintar();
     if (st.sesion && app() && app().sesion()) { await alVolver(); subir(); }
   }).catch(() => { st.listo = true; st.msg = 'Sin internet: conéctate para entrar.'; pintar(); });
