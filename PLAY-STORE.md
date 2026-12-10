@@ -73,7 +73,8 @@ VehiX te avisa cuándo cambiar el aceite, las pastillas de freno, la cadena y ca
 • Agrega todos tus vehículos; cada uno con sus propias alertas y gastos.
 
 ☁️ TUS DATOS SEGUROS
-• Entra con un código a tu correo, sin contraseñas.
+• Crea tu cuenta con correo y contraseña; verificas tu correo con un código.
+• Entra con tu contraseña, Face ID o huella.
 • Tus datos se guardan en tu cuenta y los recuperas si cambias de teléfono.
 • Puedes eliminar tu cuenta cuando quieras desde la app.
 
@@ -126,8 +127,8 @@ Google necesita entrar a la app. Como VehiX usa código por correo, crea una cue
    Nombre: Cuenta de revisión
    Usuario: revisor.vehix@gmail.com
    Contraseña: (la que creaste)
-   Instrucciones: En la pantalla de inicio toque "¿Tienes contraseña? Entrar con contraseña",
-   escriba el correo y la contraseña y toque Entrar. Luego registre un vehículo de ejemplo.
+   Instrucciones: En la pantalla "Iniciar sesión" escriba el correo y la contraseña y toque Entrar.
+   Luego registre un vehículo de ejemplo. No necesita código de verificación.
    ```
 4. Opcional: en el **Panel de administrador** de VehiX dale Pro por 1 año a esa cuenta para que revisen todo.
 
