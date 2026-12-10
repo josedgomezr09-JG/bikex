@@ -759,7 +759,8 @@ def _(b):
     ir(pg, "alertas"); txt = pg.inner_text("main")
     check("Aceite de motor" in txt and "pasado por 100 km" in txt, txt[:300])
     n = len([a for a in pg.evaluate("window.__moto.alertas()") if a["st"] != "info"])
-    check(pg.inner_text(".bnav .badge") == str(n), "contador distinto"); ctx.close()
+    check(pg.inner_text("header [data-act=menu] .badge") == str(n), "contador distinto en el botón del menú")
+    pg.click("header [data-act=menu]"); check(pg.inner_text(".menuCaja .badge") == str(n), "contador distinto en el menú"); ctx.close()
 
 
 @caso("ALER", "AL-02", "SOAT a menos de 30 días y técnico-mecánica vencida generan alertas")
@@ -832,12 +833,12 @@ def _(b):
     check(not malos, "Desborda en: " + ", ".join(malos)); ctx.close()
 
 
-@caso("UI", "UI-02", "Celular: barra inferior visible; computador: pestañas arriba y barra oculta")
+@caso("UI", "UI-02", "Celular: botón de menú ☰ y sin barra fija; computador: pestañas arriba y sin botón de menú")
 def _(b):
     ctx, pg = listo(b, presets=False)
-    check(pg.is_visible(".bnav") and not pg.is_visible("nav.tabs"), "móvil mal")
+    check(pg.is_visible("header [data-act=menu]") and not pg.is_visible("nav.tabs") and not pg.is_visible(".bnav"), "móvil mal")
     pg.set_viewport_size({"width": 1280, "height": 800})
-    check(pg.is_visible("nav.tabs") and not pg.is_visible(".bnav"), "escritorio mal"); ctx.close()
+    check(pg.is_visible("nav.tabs") and not pg.is_visible("header [data-act=menu]"), "escritorio mal"); ctx.close()
 
 
 @caso("UI", "UI-03", "Rutas: cada pestaña abre su sección y una dirección inválida vuelve a Inicio")
@@ -1270,7 +1271,8 @@ def lavar(pg, precio, f=None, tipo=None, lugar=""):
 @caso("LAV", "LAV-01", "Lavadas: registrar con precio y día, totales, última lavada y frecuencia")
 def _(b):
     ctx, pg = listo(b, presets=False)
-    check(pg.locator(".bnav a[href='#lavadas']").count() == 1, "falta la pestaña Lavadas")
+    pg.click("header [data-act=menu]"); check(pg.locator(".menuCaja a[href='#lavadas']").count() == 1, "falta Lavadas en el menú")
+    pg.click(".menuCaja a[href='#lavadas']"); pg.wait_for_selector(".menuCaja", state="detached"); check(pg.locator("main h1").inner_text() == "Lavadas", "el menú no lleva a Lavadas")
     lavar(pg, None); check(pg.locator(".ov").count() == 1 and S(pg)["lavadas"] == [], "guardó sin precio")
     pg.click("[data-act=cerrar]")
     lavar(pg, 10000, fecha(-10), "Lavada sencilla", "Lavadero El Chorro"); lavar(pg, 15000, fecha(-3), "Lavada y polichada")
@@ -1297,6 +1299,21 @@ def _(b):
 def _(b):
     ctx, pg = listo(b, presets=False); activar_prueba(pg); lavar(pg, 20000, fecha(0))
     ir(pg, "historial"); t = pg.inner_text("main"); check("Lavadas" in t and "$20.000" in t, t[:600])
+    sin_errores(pg); ctx.close()
+
+
+@caso("UI", "UI-MENU", "En el teléfono las secciones están en un menú desplegable (☰) que se abre y se cierra")
+def _(b):
+    ctx, pg = listo(b, presets=False)
+    check(pg.locator(".menuCaja").count() == 0 and pg.locator("header [data-act=menu]").is_visible(), "no hay botón de menú")
+    check(not pg.locator(".bnav").is_visible(), "sigue la barra fija")
+    pg.click("header [data-act=menu]"); pg.wait_for_selector(".menuCaja")
+    n = pg.locator(".menuCaja a").count(); check(n == 9, f"el menú tiene {n} enlaces")
+    check(pg.get_attribute("header [data-act=menu]", "aria-expanded") == "true", "aria-expanded")
+    pg.click(".menuFondo", position={"x": 370, "y": 400}); pg.wait_for_selector(".menuCaja", state="detached")
+    pg.click("header [data-act=menu]"); pg.keyboard.press("Escape"); pg.wait_for_selector(".menuCaja", state="detached")
+    pg.click("header [data-act=menu]"); pg.click(".menuCaja a[href='#tanqueos']"); pg.wait_for_selector(".menuCaja", state="detached")
+    check("Tanqueos" in pg.locator("main h1").inner_text(), pg.locator("main h1").inner_text())
     sin_errores(pg); ctx.close()
 
 # =====================================================================
