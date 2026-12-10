@@ -3,7 +3,7 @@
 (function () {
   const CFG = window.VEHIX_CFG || {};
   if (!CFG.supabaseUrl || !CFG.supabaseAnonKey) return;
-  const st = { ajustes: null, avisos: [], admin: false, adm: null, admAvisos: [], admMsg: '', admCargando: false, listo: false, sesion: null, correo: '', nombre: '', esperandoCodigo: false, msg: '', ultima: null, ocupado: false };
+  const st = { modo: 'entrar', ajustes: null, avisos: [], admin: false, adm: null, admAvisos: [], admMsg: '', admCargando: false, listo: false, sesion: null, correo: '', nombre: '', esperandoCodigo: false, msg: '', ultima: null, ocupado: false };
   let sb = null, tSubir = null;
   const app = () => window.vehixApp;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -162,10 +162,13 @@
     authHTML() {
       const msg = `<div class="msg" role="status">${esc(st.msg)}</div>`;
       if (!st.listo) return '<h1>VehiX</h1><p class="mut">Conectando…</p>';
-      if (!st.esperandoCodigo) return `<h1>Entra a VehiX</h1><p class="mut" style="margin-top:-6px">Te enviamos un código a tu correo. No necesitas contraseña.</p>
+      const reg = st.modo === 'registro';
+      const pest = (m, t) => `<button type="button" role="tab" aria-selected="${st.modo === m}" data-act="nube:modo|${m}" style="flex:1;min-height:44px;border-radius:12px;font-weight:700;${st.modo === m ? 'background:var(--acc2);color:#fff;border-color:var(--acc2)' : ''}">${t}</button>`;
+      if (!st.esperandoCodigo) return `<div role="tablist" aria-label="Entrar o crear cuenta" style="display:flex;gap:8px">${pest('entrar', 'Iniciar sesión')}${pest('registro', 'Registrarme')}</div>
+        <h1>${reg ? 'Crea tu cuenta' : 'Bienvenido de nuevo'}</h1><p class="mut" style="margin-top:-6px">${reg ? 'Es gratis. Te enviamos un código a tu correo para confirmarlo.' : 'Escribe tu correo y te enviamos un código para entrar. No necesitas contraseña.'}</p>
+        ${reg ? `<label>Tu nombre<input id="nbNombre" autocomplete="name" value="${esc(st.nombre)}"></label>` : ''}
         <label>Correo electrónico<input id="nbCorreo" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="tucorreo@ejemplo.com" value="${esc(st.correo || app()?.correo() || '')}"></label>
-        <label>Tu nombre (solo la primera vez)<input id="nbNombre" autocomplete="name" value="${esc(st.nombre)}"></label>
-        <button class="pri" data-act="nube:enviar"${st.ocupado ? ' disabled' : ''}>Enviarme el código</button>${msg}
+        <button class="pri" data-act="nube:enviar"${st.ocupado ? ' disabled' : ''}>${reg ? 'Crear cuenta' : 'Enviarme el código'}</button>${msg}
         <p class="sm mut" style="margin:0">Al entrar aceptas los <a href="terminos.html" target="_blank" rel="noopener">Términos</a> y autorizas el tratamiento de tus datos según la <a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>.</p>`;
       return `<h1>Revisa tu correo</h1><p class="mut" style="margin-top:-6px">Escribe el código que enviamos a <b>${esc(st.correo)}</b>. Puede tardar un minuto; mira también en Spam.</p>
         <label>Código<input id="nbCod" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456"></label>
@@ -175,7 +178,7 @@
     // Para quien ya usaba VehiX en este teléfono sin cuenta en la nube
     conectarHTML() {
       if (st.sesion || !st.listo) return '';
-      return `<div class="card" style="border-color:var(--acc2);display:grid;gap:10px;margin-bottom:16px"><b>☁️ Guarda tus datos en tu cuenta (gratis)</b><span class="sm mut" style="margin-top:-6px">Así no se pierden si cambias o pierdes el teléfono. Se suben los datos que ya tienes aquí.</span>${this.authHTML().replace(/<h1>[^<]*<\/h1>/, '').replace(/<label>Tu nombre[\s\S]*?<\/label>/, '')}</div>`;
+      return `<div class="card" style="border-color:var(--acc2);display:grid;gap:10px;margin-bottom:16px"><b>☁️ Guarda tus datos en tu cuenta (gratis)</b><span class="sm mut" style="margin-top:-6px">Así no se pierden si cambias o pierdes el teléfono. Se suben los datos que ya tienes aquí.</span>${this.authHTML().replace(/<div role="tablist"[\s\S]*?<\/div>/, '').replace(/<h1>[^<]*<\/h1>/, '').replace(/<p class="mut" style="margin-top:-6px">[\s\S]*?<\/p>/, '').replace(/<label>Tu nombre[\s\S]*?<\/label>/, '').replace('>Crear cuenta<', '>Enviarme el código<')}</div>`;
     },
     // Tarjeta en la pantalla VehiX Pro
     html() {
@@ -215,12 +218,16 @@
           }
           return;
         }
+        if (cmd === 'modo') { st.modo = a1 === 'registro' ? 'registro' : 'entrar'; st.msg = ''; return pintar(); }
         if (k === 'enviar') {
-          const c = (val('#nbCorreo') || st.correo).toLowerCase();
+          const yaUsa = !!(app() && app().sesion()); // ya usa VehiX en este teléfono y conecta su correo
+          const c = (val('#nbCorreo') || st.correo).toLowerCase(), reg = yaUsa || st.modo === 'registro';
+          if (reg && !yaUsa && !st.esperandoCodigo && !val('#nbNombre')) return aviso('Escribe tu nombre.');
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) return aviso('Escribe un correo válido.');
           st.correo = c; st.nombre = val('#nbNombre') || st.nombre; st.ocupado = true; aviso('Enviando el código…');
-          const { error } = await sb.auth.signInWithOtp({ email: c, options: { shouldCreateUser: true } });
+          const { error } = await sb.auth.signInWithOtp({ email: c, options: { shouldCreateUser: reg } });
           st.ocupado = false;
+          if (error && /signup|not allowed|not found/i.test(error.message)) { st.modo = 'registro'; return aviso('Ese correo todavía no tiene cuenta. Escribe tu nombre y toca Crear cuenta.'); }
           if (error) return aviso(/rate|seconds/i.test(error.message) ? 'Espera un minuto antes de pedir otro código.' : 'No se pudo enviar el código. Revisa tu conexión.');
           st.esperandoCodigo = true; return aviso('');
         }

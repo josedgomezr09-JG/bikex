@@ -516,6 +516,23 @@ def _(b):
     pg.click(f"[data-act='delh:{hid}']"); check(len(S(pg)["hist"]) == 1, "no borró"); ctx.close()
 
 
+@caso("HIST", "H-02", "Editar un registro del historial: corrige el precio, la fecha, el km y el detalle, y actualiza la pieza")
+def _(b):
+    ctx, pg = listo(b); it = S(pg)["items"][0]
+    ir(pg, "piezas"); pg.click(f"[data-act='done:{it['id']}']"); pg.fill("#dKm", "12000"); pg.fill("#dCo", "45000"); pg.fill("#dNo", "Motul"); pg.click("#fDone button.pri")
+    ir(pg, "historial"); hid = S(pg)["hist"][0]["id"]
+    pg.click(f"[data-act='edith:{hid}']"); pg.wait_for_selector("#fDone")
+    check(pg.input_value("#dCo") == "45000" and pg.input_value("#dNo") == "Motul" and pg.input_value("#dKm") == "12000", "el formulario no trae los datos")
+    check("Editar:" in pg.inner_text(".dlg h2"), pg.inner_text(".dlg h2"))
+    pg.fill("#dCo", "54000"); pg.fill("#dKm", "12100"); pg.fill("#dF", fecha(-2)); pg.fill("#dNo", "Motul 20W-50"); pg.click("#fDone button.pri")
+    pg.wait_for_selector(".ov", state="detached")
+    h = S(pg)["hist"]; check(len(h) == 1 and h[0]["costo"] == 54000 and h[0]["km"] == 12100 and h[0]["f"] == fecha(-2) and h[0]["det"] == "Motul 20W-50", h)
+    check("$54.000" in pg.inner_text(".stats") and "$45.000" not in pg.inner_text("main"), pg.inner_text(".stats"))
+    i2 = [x for x in S(pg)["items"] if x["id"] == it["id"]][0]; check(i2["ultKm"] == 12100 and i2["ultFecha"] == fecha(-2), i2)
+    pg.click(f"[data-act='edith:{hid}']"); pg.click("[data-act=cerrar]"); check(S(pg)["hist"][0]["costo"] == 54000, "cancelar cambió algo")
+    sin_errores(pg); ctx.close()
+
+
 # =====================================================================
 # TANQ
 # =====================================================================
@@ -1022,7 +1039,7 @@ function Q(t){const q={f:[],op:'select',row:null,ord:null,lim:null,one:false};co
  const b={select(){return b},eq(c,v){q.f.push([c,v]);return b},order(c,o){q.ord={c,asc:!(o&&o.ascending===false)};return b},limit(n){q.lim=n;return b},maybeSingle(){q.one=true;return Promise.resolve(run())},
   insert(r){q.op='insert';q.row=r;return b},update(r){q.op='update';q.row=r;return b},delete(){q.op='delete';return b},upsert(r){q.op='upsert';q.row=r;return Promise.resolve(run())},then(ok,no){return Promise.resolve(run()).then(ok,no)}};return b}
 let S0=L().ses||null;const ses=()=>S0;
-window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:S0}}),onAuthStateChange(){},signInWithOtp:async a=>{__sb.otp=a.email;return {}},
+window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:S0}}),onAuthStateChange(){},signInWithOtp:async a=>{if(a.options&&a.options.shouldCreateUser===false&&!L().users.find(u=>u.email===a.email))return {error:{message:'Signups not allowed for otp'}};__sb.otp=a.email;return {}},
   verifyOtp:async a=>{if(a.token!=='123456')return {error:{message:'x'}};S0={user:{id:'u-'+a.email,email:a.email}};const d=L();d.ses=S0;if(!d.users.find(u=>u.email===a.email))d.users.push({email:a.email,creado:new Date().toISOString()});G(d);return {data:{session:S0}}},
   signOut:async()=>{S0=null;const d=L();d.ses=null;G(d)}},
   from:Q,
@@ -1052,8 +1069,11 @@ def con_nube(b, antes=None):
 
 
 def entrar_codigo(pg, correo, nombre=None, en="main"):
-    pg.wait_for_selector(f"{en} #nbCorreo"); pg.fill(f"{en} #nbCorreo", correo)
-    if nombre: pg.fill("#nbNombre", nombre)
+    pg.wait_for_selector(f"{en} #nbCorreo")
+    if pg.locator(f"{en} [data-act='nube:modo|registro']").count():
+        pg.click(f"{en} [data-act='nube:modo|{'registro' if nombre else 'entrar'}']"); pg.wait_for_selector(f"{en} #nbCorreo")
+    pg.fill(f"{en} #nbCorreo", correo)
+    if nombre and pg.locator("#nbNombre").count(): pg.fill("#nbNombre", nombre)
     pg.click(f"{en} [data-act='nube:enviar']"); pg.wait_for_selector(f"{en} #nbCod")
     pg.fill("#nbCod", "123456"); pg.click("[data-act='nube:verificar']")
 
@@ -1063,7 +1083,8 @@ def _(b):
     if not PWA: raise Fallo("OMITIDA")
     ctx, pg = con_nube(b)
     check(pg.locator("#lPw").count() == 0, "pide contraseña")
-    pg.wait_for_selector("#nbCorreo"); pg.fill("#nbCorreo", "malo"); pg.click("[data-act='nube:enviar']")
+    pg.wait_for_selector("#nbCorreo"); pg.click("[data-act='nube:modo|registro']"); pg.wait_for_selector("#nbNombre")
+    pg.fill("#nbCorreo", "malo"); pg.fill("#nbNombre", "Andrés"); pg.click("[data-act='nube:enviar']")
     check(espera_texto(pg, ".msg", "correo válido"), "aceptó correo inválido")
     pg.fill("#nbCorreo", "andres@ejemplo.com"); pg.fill("#nbNombre", "Andrés"); pg.click("[data-act='nube:enviar']"); pg.wait_for_selector("#nbCod")
     pg.fill("#nbCod", "111111"); pg.click("[data-act='nube:verificar']"); check(espera_texto(pg, ".msg", "incorrecto"), "aceptó código malo")
@@ -1214,6 +1235,23 @@ def _(b):
     t = pg.inner_text("main")
     for frase in ["Instalaciones", "Dónde la usan", "Computador", "Secciones más usadas", "Tanqueos", "Registrar tanqueo", "Usuarios más activos", "maria@ejemplo.com", "Bajaj"]:
         check(frase in t, "falta: " + frase)
+    check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("NUBE", "NB-04", "Pantalla de entrada con dos opciones: Iniciar sesión y Registrarme")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = con_nube(b); pg.wait_for_selector("#nbCorreo")
+    check(pg.locator("[data-act='nube:modo|entrar']").count() == 1 and pg.locator("[data-act='nube:modo|registro']").count() == 1, "faltan las pestañas")
+    check(pg.locator("#nbNombre").count() == 0, "iniciar sesión no debe pedir nombre")
+    pg.fill("#nbCorreo", "nuevo@ejemplo.com"); pg.click("[data-act='nube:enviar']")
+    check(espera_texto(pg, ".msg", "todavía no tiene cuenta"), "dejó entrar a un correo sin cuenta"); pg.wait_for_selector("#nbNombre")
+    pg.click("[data-act='nube:enviar']"); check(espera_texto(pg, ".msg", "Escribe tu nombre"), "registró sin nombre")
+    pg.fill("#nbNombre", "Nuevo"); pg.click("[data-act='nube:enviar']"); pg.wait_for_selector("#nbCod")
+    pg.fill("#nbCod", "123456"); pg.click("[data-act='nube:verificar']"); pg.wait_for_selector("#mMar")
+    check(S(pg)["cuenta"]["nombre"] == "Nuevo", S(pg)["cuenta"])
+    pg.click("text=← Volver · entrar con otra cuenta"); pg.wait_for_selector("#nbCorreo")
+    pg.click("[data-act='nube:modo|entrar']"); pg.fill("#nbCorreo", "nuevo@ejemplo.com"); pg.click("[data-act='nube:enviar']"); pg.wait_for_selector("#nbCod")
     check(not pg._errs, pg._errs); ctx.close()
 
 # =====================================================================

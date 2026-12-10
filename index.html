@@ -533,7 +533,7 @@ function vPro(){
 
 // ---------- vistas de acceso ----------
 function vAuth(){
- if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v2.5 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
+ if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v2.6 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
  const reg=!S.cuenta;
  return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">
  <h1>${reg?'Crea tu cuenta':'Iniciar sesión'}</h1>
@@ -553,7 +553,7 @@ function vAuth(){
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Entrar</button>
    <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
- <p class="note">VehiX v2.5 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ <p class="note">VehiX v2.6 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
  </div></main>${modal?modal.html:''}`;
 }
 function camposMoto(m){
@@ -640,7 +640,7 @@ function vHist(){
  ${vResumen()}
  <h2>Mantenimiento</h2>
  <div class="stats"><div class="stat"><span class="sm mut">Registros</span><b>${H.length}</b></div><div class="stat"><span class="sm mut">Gastado en ${año}</span><b>${cop(totA)}</b></div><div class="stat"><span class="sm mut">Gastado en total</span><b>${cop(tot)}</b></div></div>
- <div style="margin-top:16px">${H.length?`<ul class="hist">${H.map(h=>`<li><span class="d">${fF(h.f)}</span><span>${esc(h.n)}${h.det?`<br><span class="sm mut">${esc(h.det)}</span>`:''}</span><span class="k">${nK(h.km)} km${h.costo?`<br>${cop(h.costo)}`:''}</span><span class="row" style="gap:4px;flex-wrap:nowrap">${btnFoto(h.foto)}<button class="ghost red" data-act="delh:${esc(h.id)}" aria-label="Borrar registro">${msgs.delh===h.id?'¿Borrar?':'✕'}</button></span></li>`).join('')}</ul>`:'<div class="empty">Cuando registres un cambio aparecerá aquí.</div>'}</div>`;
+ <div style="margin-top:16px">${H.length?`<ul class="hist">${H.map(h=>`<li><span class="d">${fF(h.f)}</span><span>${esc(h.n)}${h.det?`<br><span class="sm mut">${esc(h.det)}</span>`:''}</span><span class="k">${nK(h.km)} km${h.costo?`<br>${cop(h.costo)}`:''}</span><span class="row" style="gap:4px;flex-wrap:nowrap">${btnFoto(h.foto)}<button class="ghost" data-act="edith:${esc(h.id)}" aria-label="Editar registro">✎</button><button class="ghost red" data-act="delh:${esc(h.id)}" aria-label="Borrar registro">${msgs.delh===h.id?'¿Borrar?':'✕'}</button></span></li>`).join('')}</ul>`:'<div class="empty">Cuando registres un cambio aparecerá aquí.</div>'}</div>`;
 }
 function vehItem(v){
  const f=v.ficha,t=tipoDe(f),n=alertasDe(v).filter(a=>a.st==='bad'||a.st==='warn').length;
@@ -669,7 +669,7 @@ function vCuenta(){
  <section class="dash"><div><div class="mut sm">Sesión iniciada como</div><h2 style="margin:4px 0 0">${esc(S.cuenta.nombre)}</h2><div class="mut">${esc([S.cuenta.correo,S.cuenta.celular].filter(Boolean).join(' · ')||'@'+S.cuenta.usuario)}</div></div>
  <p class="sm mut" style="margin:0">${modo==='nube'?'Tus datos están guardados en tu cuenta de Claude: privados y sincronizados entre tu celular y tu computador.':'Tus datos están guardados en este navegador de este computador. Haz respaldos de vez en cuando (abajo).'}</p>
  <p class="sm mut" style="margin:0">La sesión queda abierta en este dispositivo hasta que toques Cerrar sesión.</p>
- <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">VehiX v2.5 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></span></div></section>
+ <div class="row"><button class="pri" data-act="salir">Cerrar sesión</button><span class="sm mut">VehiX v2.6 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></span></div></section>
  <a class="card" href="#pro" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;border-color:var(--acc2);margin-top:16px"><span style="font-size:28px" aria-hidden="true">⭐</span><span><b>VehiX Pro</b> ${proTag}<br><span class="sm mut">${proInfo()?(proInfo().tipo==='pro'?'Activo hasta el ':'Prueba gratis hasta el ')+fF(proInfo().hasta):'Gráficas de gastos, historial en PDF y fotos de facturas'}</span></span></a>
  <h2>Notificaciones</h2>
  <div class="card"><p class="sm mut" style="margin-top:0">${notiPerm()==='granted'?(NAT()?'✅ Activadas. Te aviso de cambios vencidos o próximos, SOAT y técnico-mecánica, una vez al día por alerta, aunque la app esté cerrada.':'✅ Activadas. Te avisaré de cambios vencidos o próximos, SOAT y técnico-mecánica (una vez al día por alerta) mientras la app o el navegador estén abiertos.'):'Actívalas para recibir avisos de cambios vencidos o próximos, SOAT y técnico-mecánica.'}</p>
@@ -733,13 +733,13 @@ function itemForm(it){
  <div class="msg" id="iMsg"></div>
  <div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button>${n?'':`<button type="button" class="ghost red" data-act="delit" style="margin-left:auto">${msgs.delit?'¿Seguro? Toca otra vez':'Eliminar'}</button>`}</div></form></div>`;
 }
-function doneForm(it){
- return `<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fDone"><h2 style="margin:0">Registrar: ${esc(it.nombre)}</h2>
- <div class="g2"><label>Kilometraje<input id="dKm" type="number" inputmode="numeric" min="0" required value="${S.moto.km??''}"></label>
- <label>Fecha<input id="dF" type="date" required value="${hoy()}" max="${hoy()}"></label></div>
- <label>Costo (opcional, en pesos)<input id="dCo" type="number" inputmode="numeric" min="0" placeholder="Ej. 45000"></label>
- <label>Detalle (opcional)<input id="dNo" placeholder="Ej. Motul 20W-50, taller El Primo"></label>
- ${campoFoto('dFoto','')}
+function doneForm(it,x){ // x = registro del historial cuando se está editando
+ return `<div class="ov" role="dialog" aria-modal="true" aria-label="Formulario"><form novalidate class="dlg" id="fDone"><h2 style="margin:0">${x?'Editar':'Registrar'}: ${esc(x?x.n:it.nombre)}</h2>
+ <div class="g2"><label>Kilometraje<input id="dKm" type="number" inputmode="numeric" min="0" required value="${x?x.km:(S.moto.km??'')}"></label>
+ <label>Fecha<input id="dF" type="date" required value="${x?x.f:hoy()}" max="${hoy()}"></label></div>
+ <label>Costo (opcional, en pesos)<input id="dCo" type="number" inputmode="numeric" min="0" placeholder="Ej. 45000" value="${x&&x.costo?x.costo:''}"></label>
+ <label>Detalle (opcional)<input id="dNo" placeholder="Ej. Motul 20W-50, taller El Primo" value="${esc(x?x.det||'':'')}"></label>
+ ${campoFoto('dFoto',x?x.foto:'')}
  <div class="acts"><button class="pri">Guardar</button><button type="button" class="ghost" data-act="cerrar">Cancelar</button></div></form></div>`;
 }
 const abrir=(html,k,id)=>{modal={html,k,id};render()};
@@ -792,6 +792,7 @@ document.addEventListener('click',async e=>{
  if(k==='cerrar')return cerrar();
  if(k==='cerrarAviso'){msgs.global='';return render()}
  if(k==='delit'){if(!msgs.delit){msgs.delit=1;modal.html=itemForm(byId(modal.id));return render()}S.items=S.items.filter(x=>x.id!==modal.id);modal=null;msgs.delit=0;return save()}
+ if(k==='edith'){const x=S.hist.find(e=>e.id===id);if(!x)return;msgs.delh='';return abrir(doneForm(byId(x.itemId)||{nombre:x.n},x),'edith',id)}
  if(k==='delh'){if(msgs.delh!==id){msgs.delh=id;return render()}fotoDel((S.hist.find(h=>h.id===id)||{}).foto);S.hist=S.hist.filter(h=>h.id!==id);msgs.delh='';return save()}
  if(k==='salir'&&window.vehixNube){await vehixNube.salir();return}
  if(k==='salir'){sesion=false;try{localStorage.removeItem('motoSes')}catch(e){}msgs={};try{history.replaceState(null,'',location.pathname+location.search)}catch(er){}return render()}
@@ -858,6 +859,13 @@ async function enviar(fm0){
   const d={nombre:v('#iNom').trim(),cat:v('#iCat'),cadaKm:km,cadaMeses:me,ultKm:v('#iUk')===''?null:+v('#iUk'),ultFecha:v('#iUf'),nota:v('#iNo').trim()};
   if(modal.id)Object.assign(byId(modal.id),d);else S.items.push({id:uid(),...d});
   modal=null;return save();
+ }
+ if(f==='fDone'&&modal.k==='edith'){ // corregir un registro del historial
+  const x=S.hist.find(e=>e.id===modal.id);if(!x){modal=null;return render()}
+  x.km=+v('#dKm')||0;x.f=v('#dF');x.costo=+v('#dCo')||0;x.det=v('#dNo').trim();x.foto=await fotoDeInput('#dFoto',x.foto);
+  const it=x.itemId&&byId(x.itemId);
+  if(it){const u=S.hist.filter(e=>e.itemId===it.id).sort((a,b)=>b.f.localeCompare(a.f)||b.km-a.km)[0];if(u){it.ultKm=u.km;it.ultFecha=u.f}}
+  S.hist.sort((a,b)=>b.f.localeCompare(a.f)||b.km-a.km);modal=null;return save();
  }
  if(f==='fDone'){uso('cambio');
   const it=byId(modal.id),km=+v('#dKm')||0,fe=v('#dF');
