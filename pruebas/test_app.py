@@ -1076,6 +1076,10 @@ def con_nube(b, antes=None):
     pg.goto(BASE + "?test"); return ctx, pg
 
 
+def admsec(pg, k):
+    pg.wait_for_selector(f"[data-act='nube:admsec|{k}']"); pg.click(f".admChips [data-act='nube:admsec|{k}']")
+
+
 def entrar_codigo(pg, correo, nombre=None, en="main"):
     pg.wait_for_selector(f"{en} #nbCorreo")
     if pg.locator(f"{en} [data-act='nube:modo|registro']").count():
@@ -1151,7 +1155,7 @@ def _(b):
     ir(pg, "admin"); check("Usuarios, Pro" not in pg.inner_text("main") and "Dar o quitar Pro" not in pg.inner_text("main"), "entró a #admin")
     pg.click("nav [href='#cuenta'], a[href='#cuenta']") if pg.locator("a[href='#cuenta']").count() else ir(pg, "cuenta")
     ir(pg, "cuenta"); pg.click("[data-act=salir]"); entrar_codigo(pg, "jefe@ejemplo.com", "Jefe")
-    check(espera_texto(pg, "main", "Usuarios (2)"), pg.inner_text("main")[:400])
+    admsec(pg, "usuarios"); check(espera_texto(pg, "main", "Usuarios (2)"), pg.inner_text("main")[:400])
     check(not pg._errs, pg._errs); ctx.close()
 
 
@@ -1160,7 +1164,7 @@ def _(b):
     if not PWA: raise Fallo("OMITIDA")
     ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"], "users": [{"email": "mama@ejemplo.com", "creado": "2026-12-01T10:00:00Z"}]}))
     entrar_codigo(pg, "jefe@ejemplo.com", "Jefe"); ir(pg, "admin")
-    pg.wait_for_selector("#admCor"); pg.fill("#admCor", "nadie@ejemplo.com"); pg.click("[data-act='nube:admdar']")
+    admsec(pg, "usuarios"); pg.wait_for_selector("#admCor"); pg.fill("#admCor", "nadie@ejemplo.com"); pg.click("[data-act='nube:admdar']")
     check(espera_texto(pg, "main .msg", "todavía no tiene cuenta"), "aceptó correo sin cuenta")
     pg.fill("#admCor", "mama@ejemplo.com"); pg.select_option("#admDias", "365"); pg.click("[data-act='nube:admdar']")
     check(espera_texto(pg, "main .msg", "mama@ejemplo.com tiene Pro 365 días"), "no dio Pro")
@@ -1176,7 +1180,7 @@ def _(b):
     if not PWA: raise Fallo("OMITIDA")
     ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"]}))
     entrar_codigo(pg, "jefe@ejemplo.com", "Jefe"); ir(pg, "admin")
-    pg.wait_for_selector("#avTit"); pg.fill("#avTit", "Nueva versión 2.3"); pg.fill("#avTxt", "Ya puedes entrar con tu correo."); pg.click("[data-act='nube:avpub']")
+    admsec(pg, "avisos"); pg.wait_for_selector("#avTit"); pg.fill("#avTit", "Nueva versión 2.3"); pg.fill("#avTxt", "Ya puedes entrar con tu correo."); pg.click("[data-act='nube:avpub']")
     check(espera_texto(pg, "main .msg", "Aviso publicado"), "no publicó")
     ir(pg, "cuenta"); pg.click("[data-act=salir]"); entrar_codigo(pg, "hijo@ejemplo.com", "Hijo"); moto(pg, presets=False)
     ir(pg, "inicio"); check(espera_texto(pg, "main", "Nueva versión 2.3"), "el usuario no ve el aviso")
@@ -1190,7 +1194,7 @@ def _(b):
     if not PWA: raise Fallo("OMITIDA")
     ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"]}))
     entrar_codigo(pg, "jefe@ejemplo.com", "Jefe")
-    pg.wait_for_selector("#ajMes"); pg.fill("#ajMes", "5900"); pg.fill("#ajAnio", "49900"); pg.fill("#ajPrueba", "14")
+    admsec(pg, "ajustes"); pg.wait_for_selector("#ajMes"); pg.fill("#ajMes", "5900"); pg.fill("#ajAnio", "49900"); pg.fill("#ajPrueba", "14")
     pg.click("[data-act='nube:ajguardar']"); check(espera_texto(pg, "main .msg", "Ajustes guardados"), "no guardó")
     pg.check("#ajMant"); pg.click("[data-act='nube:ajguardar']"); check(espera_texto(pg, "main .msg", "Ajustes guardados"), "no guardó mantenimiento")
     check("En mantenimiento" not in pg.inner_text("body"), "el admin quedó bloqueado")
@@ -1220,9 +1224,9 @@ def _(b):
     if not PWA: raise Fallo("OMITIDA")
     ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"]}))
     entrar_codigo(pg, "jefe@ejemplo.com", "Jefe")
-    check(espera_texto(pg, "main", "Dar o quitar Pro"), pg.inner_text("body")[:300])
+    check(espera_texto(pg, "main", "Resumen"), pg.inner_text("body")[:300])
     check(pg.locator("#mMar").count() == 0 and "Registra tu vehículo" not in pg.inner_text("body"), "pidió vehículo")
-    pg.wait_for_selector("#avTit"); pg.fill("#avTit", "Hola"); pg.click("[data-act='nube:avpub']"); check(espera_texto(pg, "main .msg", "Aviso publicado"), "el panel no funciona sin vehículo")
+    admsec(pg, "avisos"); pg.wait_for_selector("#avTit"); pg.fill("#avTit", "Hola"); pg.click("[data-act='nube:avpub']"); check(espera_texto(pg, "main .msg", "Aviso publicado"), "el panel no funciona sin vehículo")
     pg.click("header [data-act=salir]"); pg.wait_for_selector("#nbCorreo")
     entrar_codigo(pg, "normal@ejemplo.com", "Normal"); pg.wait_for_selector("#mMar")
     check(not pg._errs, pg._errs); ctx.close()
@@ -1354,7 +1358,7 @@ def _(b):
     ir(pg, "moto"); check("Historial para vender" not in pg.inner_text("main"), "la función PDF apagada sigue visible")
     ir(pg, "historial"); check("Costo por km" in pg.inner_text("main"), "apagó también el resumen"); check(not pg._errs, pg._errs); ctx.close()
     ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"]})); entrar_codigo(pg, "jefe@ejemplo.com", "Jefe")
-    pg.wait_for_selector("input[name=proModo][value=gratis]"); pg.check("input[name=proModo][value=gratis]"); pg.uncheck("#pf_fotos")
+    admsec(pg, "pro"); pg.wait_for_selector("input[name=proModo][value=gratis]"); pg.check("input[name=proModo][value=gratis]"); pg.uncheck("#pf_fotos")
     pg.click("[data-act='nube:ajpro']"); check(espera_texto(pg, "main .msg", "Pro gratis para todos"), "no guardó el modo")
     a = pg.evaluate("__sb.db.t.ajustes[0]"); check(a["pro_modo"] == "gratis" and a["pro_funciones"]["fotos"] is False and a["pro_funciones"]["pdf"] is True, a)
     check(not pg._errs, pg._errs); ctx.close()
@@ -1367,12 +1371,12 @@ def _(b):
     entrar_codigo(pg, "jose@ejemplo.com", "José"); moto(pg, presets=False); tanquear(pg, 10000, 20000, 2)
     ir(pg, "cuenta"); check(espera_texto(pg, "main", "Cuentas en este teléfono"), "no aparece el selector")
     pg.click("[data-act='nube:agregar']"); entrar_codigo(pg, "jefe@ejemplo.com", "Jefe")
-    check(espera_texto(pg, "main", "Dar o quitar Pro"), "no entró al panel")
+    check(espera_texto(pg, "main", "Resumen"), "no entró al panel")
     codigos = pg.evaluate("__sb.codigos")
-    pg.click("text=⇄ Cambiar a mi cuenta de usuario"); pg.click("[data-act='nube:cambiar|jose@ejemplo.com']")
+    admsec(pg, "cuentas"); pg.click("[data-act='nube:cambiar|jose@ejemplo.com']")
     pg.wait_for_function("window.__moto.S.cuenta&&window.__moto.S.cuenta.correo==='jose@ejemplo.com'&&window.__moto.S.tanq.length===1", timeout=8000)
     check("Hola, José" in pg.inner_text("main"), pg.inner_text("main")[:200])
-    ir(pg, "cuenta"); pg.click("[data-act='nube:cambiar|jefe@ejemplo.com']"); check(espera_texto(pg, "main", "Dar o quitar Pro"), "no volvió al panel")
+    ir(pg, "cuenta"); pg.click("[data-act='nube:cambiar|jefe@ejemplo.com']"); check(espera_texto(pg, "main", "Resumen"), "no volvió al panel")
     check(pg.evaluate("__sb.codigos") == codigos, "pidió código al cambiar")
     check(pg.evaluate("window.__moto.S.vehs.length") == 0, "el admin ve los vehículos del usuario")
     check(not pg._errs, pg._errs); ctx.close()
@@ -1390,10 +1394,11 @@ def _(b):
     r = pg.evaluate("__sb.db.t.reportes[0]"); check(r["mensaje"].startswith("Al guardar") and r["seccion"] == "tanqueos" and r["email"] == "ana@ejemplo.com" and r["version"] and r["plataforma"] == "computador", r)
     ir(pg, "cuenta"); check(espera_texto(pg, "main", "Tus reportes") and "recibido" in pg.inner_text("main").lower(), "el usuario no ve su reporte: " + pg.inner_text("main")[-600:])
     pg.click("[data-act='nube:agregar']"); entrar_codigo(pg, "jefe@ejemplo.com", "Jefe")
-    check(espera_texto(pg, "main", "Reportes de usuarios") and "1 nuevo" in pg.inner_text("main"), "el admin no ve el reporte")
+    check(pg.inner_text(".admChips [data-act='nube:admsec|reportes'] .badge") == "1", "el menú no avisa el reporte nuevo")
+    admsec(pg, "reportes"); check(espera_texto(pg, "main", "Reportes de usuarios") and "1 nuevo" in pg.inner_text("main"), "el admin no ve el reporte")
     rid = r["id"]; pg.fill(f"#rr{rid}", "Ya lo arreglamos, actualiza la app."); pg.click(f"[data-act='nube:admrepresp|{rid}']")
     check(espera_texto(pg, "main .msg", "Respuesta enviada"), "no respondió")
-    pg.click("text=⇄ Cambiar a mi cuenta de usuario"); pg.click("[data-act='nube:cambiar|ana@ejemplo.com']")
+    admsec(pg, "cuentas"); pg.click("[data-act='nube:cambiar|ana@ejemplo.com']")
     pg.wait_for_function("window.__moto.S.cuenta&&window.__moto.S.cuenta.correo==='ana@ejemplo.com'")
     ir(pg, "cuenta"); check(espera_texto(pg, "main", "Ya lo arreglamos") and "resuelto" in pg.inner_text("main").lower(), "el usuario no ve la respuesta")
     check(not pg._errs, pg._errs); ctx.close()
@@ -1434,6 +1439,20 @@ def _(b):
     ir(pg, "pro"); t = pg.inner_text("main"); check("$4.900" not in t and "Mercado Pago" not in t and pg.locator("[data-act^=suscribir]").count() == 0, t[:500])
     check("Prueba gratis activa" in t and "Disfruta tus funciones Pro" in t, t[:500])
     sin_prueba(pg); ir(pg, "pro"); t = pg.inner_text("main"); check("no están disponibles en esta versión" in t and "$39.900" not in t, t[:500])
+    check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("ADMIN", "AD-MENU", "Panel de administrador por secciones: menú ☰ y botones arriba, una sección a la vez")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = con_nube(b, sembrar({"admins": ["jefe@ejemplo.com"]})); entrar_codigo(pg, "jefe@ejemplo.com", "Jefe")
+    check(espera_texto(pg, "main h1", "Resumen"), "no abre en Resumen")
+    t = pg.inner_text("main"); check("Dar o quitar Pro" not in t and "Publicar a todos" not in t and "Guardar ajustes" not in t, "sigue todo en una pantalla")
+    check(pg.locator(".admChips button").count() == 7, "faltan secciones")
+    pg.click("header [data-act=menu]"); pg.wait_for_selector(".menuCaja"); check(pg.locator(".menuCaja a").count() == 7, "el menú ☰ no tiene las 7 secciones")
+    pg.click(".menuCaja [data-act='nube:admsec|avisos']"); pg.wait_for_selector(".menuCaja", state="detached")
+    check(espera_texto(pg, "main h1", "Avisos") and pg.locator("#avTit").count() == 1 and pg.locator("#ajMes").count() == 0, "no cambió a Avisos")
+    admsec(pg, "ajustes"); check(pg.locator("#ajMes").count() == 1 and pg.locator("#avTit").count() == 0, "no cambió a Ajustes")
     check(not pg._errs, pg._errs); ctx.close()
 
 # =====================================================================

@@ -57,6 +57,7 @@
   window.addEventListener('hashchange', contarSeccion);
   async function cargarEstadisticas() { const { data, error } = await sb.rpc('admin_estadisticas'); if (!error) st.est = data; else st.estErr = error.message; }
 
+  const SECC_ADM = [['resumen', '📊', 'Resumen'], ['reportes', '🐞', 'Reportes'], ['usuarios', '👥', 'Usuarios y Pro'], ['avisos', '📣', 'Avisos'], ['pro', '⭐', 'Control de Pro'], ['ajustes', '⚙️', 'Ajustes'], ['cuentas', '⇄', 'Mi cuenta de usuario']];
   // ---- Varias cuentas en el mismo teléfono (cambiar sin cerrar sesión) ----
   const CUENTAS = 'vehix-cuentas';
   const guardadas = () => { try { return JSON.parse(localStorage.getItem(CUENTAS)) || []; } catch (e) { return []; } };
@@ -146,6 +147,13 @@
         <span style="font-size:22px" aria-hidden="true">${ic[a.tipo] || ic.info}</span><span style="flex:1"><b>${esc(a.titulo)}</b>${a.texto ? `<br><span class="sm mut">${esc(a.texto)}</span>` : ''}</span>
         <button class="ghost" data-act="nube:visto|${a.id}" aria-label="Cerrar aviso">✕</button></div>`).join('');
     },
+    // Menú del panel: una sección por cada cosa
+    adminMenuHTML(chips) {
+      const sec = st.admSec || 'resumen', n = st.admRep.filter(r => r.estado === 'nuevo').length;
+      const badge = k => k === 'reportes' && n ? `<span class="badge">${n}</span>` : '';
+      if (chips) return `<nav class="admChips" aria-label="Secciones del panel">${SECC_ADM.map(([k, i, t]) => `<button class="${sec === k ? 'pri' : 'ghost'}" data-act="nube:admsec|${k}" ${sec === k ? 'aria-current="page"' : ''}>${i} ${t}${badge(k)}</button>`).join('')}</nav>`;
+      return SECC_ADM.map(([k, i, t]) => `<a href="#admin" class="${sec === k ? 'on' : ''}" data-act="nube:admsec|${k}"><span aria-hidden="true" style="width:22px;text-align:center">${i}</span><span>${t}</span>${badge(k)}</a>`).join('');
+    },
     reportesAdminHTML() {
       const L = st.admRep, f = st.repFiltro, nuevos = L.filter(r => r.estado === 'nuevo').length;
       const V = f === 'todos' ? L : f === 'resueltos' ? L.filter(r => r.estado === 'resuelto') : L.filter(r => r.estado !== 'resuelto');
@@ -192,28 +200,32 @@
       const pd = R ? R.porDia : [], mx = Math.max(1, ...pd.map(x => x.n));
       const estadoPro = u => u.pro_hasta && u.pro_hasta >= new Date().toISOString().slice(0, 10)
         ? `<span class="tag ok">Pro${u.estado === 'regalo' ? ' regalo' : u.estado === 'authorized' ? ' pagando' : u.estado === 'prueba' ? ' prueba' : ''} · hasta ${fC(u.pro_hasta + 'T12:00')}</span>` : '<span class="tag">Gratis</span>';
-      return `<div class="between"><h1 style="margin:0">Administrador</h1><button class="ghost" data-act="nube:admrecargar" aria-label="Actualizar datos">↻ Actualizar</button></div>${msg}
-      <details style="margin-top:12px"${guardadas().length > 1 ? '' : ''}><summary class="sm" style="cursor:pointer;min-height:44px;display:flex;align-items:center">⇄ Cambiar a mi cuenta de usuario</summary>${this.cuentasHTML()}</details>
-      ${R ? `<div class="stats" style="margin-top:12px">${stat('Usuarios', R.total)}${stat('Nuevos (7 días)', R.nuevos7)}${stat('Activos (7 días)', R.activos7)}${stat('Con Pro', R.pro)}${stat('Pagando', R.pagando)}</div>
+      const sec = st.admSec || 'resumen', S1 = SECC_ADM.find(x => x[0] === sec) || SECC_ADM[0];
+      return `${this.adminMenuHTML(true)}<div class="between" style="margin-top:14px"><h1 style="margin:0">${S1[1]} ${S1[2]}</h1><button class="ghost" data-act="nube:admrecargar" aria-label="Actualizar datos">↻ Actualizar</button></div>${msg}
+      ${sec === 'resumen' ? `      ${R ? `<div class="stats" style="margin-top:12px">${stat('Usuarios', R.total)}${stat('Nuevos (7 días)', R.nuevos7)}${stat('Activos (7 días)', R.activos7)}${stat('Con Pro', R.pro)}${stat('Pagando', R.pagando)}</div>
       ${pd.length ? `<div class="card" style="margin-top:12px"><span class="sm mut">Registros por día (últimos 14 días)</span><div style="display:flex;gap:4px;align-items:flex-end;height:70px;margin-top:8px">${pd.map(x => `<i title="${esc(x.d)}: ${x.n}" style="flex:1;background:var(--acc2);border-radius:3px 3px 0 0;height:${Math.max(6, x.n / mx * 100)}%"></i>`).join('')}</div></div>` : ''}` : '<p class="mut">Cargando datos…</p>'}
 
-      ${this.reportesAdminHTML()}
       ${this.estHTML()}
-      <h2>Dar o quitar Pro</h2>
+` : ''}
+      ${sec === 'reportes' ? `      ${this.reportesAdminHTML()}
+` : ''}
+      ${sec === 'usuarios' ? `      <h2>Dar o quitar Pro</h2>
       <div class="card" style="display:grid;gap:10px"><label>Correo del usuario<input id="admCor" type="email" autocapitalize="none" placeholder="correo@ejemplo.com"></label>
         <label>Tiempo<select id="admDias"><option value="7">7 días</option><option value="30" selected>1 mes</option><option value="90">3 meses</option><option value="365">1 año</option><option value="3650">Para siempre (10 años)</option></select></label>
         <div class="acts"><button class="pri" data-act="nube:admdar">⭐ Dar Pro</button><button class="ghost red" data-act="nube:admquitar">Quitar Pro</button></div></div>
 
-      <h2>Avisos y novedades</h2>
-      <div class="card" style="display:grid;gap:10px"><label>Título<input id="avTit" maxlength="80" placeholder="Ej. Nueva versión: fotos de facturas"></label>
+      <h2>Usuarios${R ? ` (${R.usuarios.length})` : ''}</h2>
+      ${R && R.usuarios.length ? `<ul class="hist">${R.usuarios.map(u => `<li><span class="d">${fC(u.creado)}</span><span>${esc(u.nombre || '—')}<br><span class="sm mut">${esc(u.email)} · ${u.vehiculos} veh. · última vez ${fC(u.ultimo)}</span><br>${estadoPro(u)}</span><span></span>
+        <span class="row" style="gap:4px;flex-wrap:nowrap"><button class="ghost" data-act="nube:admdar1|${esc(u.email)}" aria-label="Dar un mes de Pro a ${esc(u.email)}">+1 mes</button></span></li>`).join('')}</ul>` : '<p class="mut">Todavía no hay usuarios.</p>'}` : ''}
+      ${sec === 'avisos' ? `      <div class="card" style="display:grid;gap:10px"><label>Título<input id="avTit" maxlength="80" placeholder="Ej. Nueva versión: fotos de facturas"></label>
         <label>Mensaje (opcional)<textarea id="avTxt" maxlength="600" rows="3" placeholder="Qué cambió o qué deben saber"></textarea></label>
         <label>Tipo<select id="avTipo"><option value="nuevo">✨ Novedad</option><option value="info">ℹ️ Información</option><option value="importante">⚠️ Importante</option></select></label>
         <div class="acts"><button class="pri" data-act="nube:avpub">Publicar a todos</button></div></div>
       ${st.admAvisos.length ? `<ul class="hist" style="margin-top:10px">${st.admAvisos.map(a => `<li><span class="d">${fC(a.creado)}</span><span>${esc(a.titulo)}<br><span class="sm mut">${a.activo ? 'Visible' : 'Oculto'}</span></span><span></span>
         <span class="row" style="gap:4px;flex-wrap:nowrap"><button class="ghost" data-act="nube:avact|${a.id}|${a.activo ? 0 : 1}">${a.activo ? 'Ocultar' : 'Mostrar'}</button><button class="ghost red" data-act="nube:avdel|${a.id}" aria-label="Borrar aviso">✕</button></span></li>`).join('')}</ul>` : ''}
 
-      <h2>Control de VehiX Pro</h2>
-      <div class="card" style="display:grid;gap:12px">
+` : ''}
+      ${sec === 'pro' ? `      <div class="card" style="display:grid;gap:12px">
         <fieldset style="border:0;padding:0;margin:0;display:grid;gap:8px"><legend class="sm mut" style="margin-bottom:6px">¿Cómo funciona Pro para todos los usuarios?</legend>
         ${[['normal', '⭐ Normal', `Cada cuenta nueva tiene ${aj.prueba_dias ?? 30} días gratis; después se desbloquea pagando o si tú se lo regalas.`],
            ['gratis', '🎉 Gratis para todos', 'Todas las funciones Pro desbloqueadas para todos. No se muestran precios.'],
@@ -226,8 +238,8 @@
         <div class="acts"><button class="pri" data-act="nube:ajpro">Guardar control de Pro</button></div>
       </div>
 
-      <h2>Ajustes de la app</h2>
-      <div class="card" style="display:grid;gap:10px">
+` : ''}
+      ${sec === 'ajustes' ? `      <div class="card" style="display:grid;gap:10px">
         <div class="row" style="gap:10px;flex-wrap:nowrap"><label style="flex:1">Precio mensual<input id="ajMes" type="number" inputmode="numeric" min="0" value="${aj.precio_mes ?? 4900}"></label><label style="flex:1">Precio anual<input id="ajAnio" type="number" inputmode="numeric" min="0" value="${aj.precio_anio ?? 39900}"></label></div>
         <label>Días de prueba gratis<input id="ajPrueba" type="number" inputmode="numeric" min="0" max="60" value="${aj.prueba_dias ?? 30}"></label>
         <label style="display:flex;gap:10px;align-items:center"><input id="ajPagos" type="checkbox" ${aj.pagos ? 'checked' : ''} style="width:24px;height:24px"> Pagos con Mercado Pago encendidos</label>
@@ -236,9 +248,8 @@
         <div class="acts"><button class="pri" data-act="nube:ajguardar">Guardar ajustes</button></div>
         <p class="sm mut" style="margin:0">Los precios nuevos se aplican a las suscripciones que se creen desde ahora. Los cambios al diseño o funciones de la app los hacemos en el código y se publican en GitHub: el teléfono de cada usuario se actualiza solo al abrir la app.</p></div>
 
-      <h2>Usuarios${R ? ` (${R.usuarios.length})` : ''}</h2>
-      ${R && R.usuarios.length ? `<ul class="hist">${R.usuarios.map(u => `<li><span class="d">${fC(u.creado)}</span><span>${esc(u.nombre || '—')}<br><span class="sm mut">${esc(u.email)} · ${u.vehiculos} veh. · última vez ${fC(u.ultimo)}</span><br>${estadoPro(u)}</span><span></span>
-        <span class="row" style="gap:4px;flex-wrap:nowrap"><button class="ghost" data-act="nube:admdar1|${esc(u.email)}" aria-label="Dar un mes de Pro a ${esc(u.email)}">+1 mes</button></span></li>`).join('')}</ul>` : '<p class="mut">Todavía no hay usuarios.</p>'}`;
+` : ''}
+      ${sec === 'cuentas' ? `${this.cuentasHTML()}` : ''}`;
     },
     // Pantalla de inicio de sesión
     authHTML() {
@@ -354,6 +365,7 @@
           }
           if (cmd === 'avact') return admRes(sb.from('avisos').update({ activo: a2 === '1' }).eq('id', +a1), a2 === '1' ? 'Aviso visible.' : 'Aviso oculto.');
           if (cmd === 'avdel') { if (!confirm('¿Borrar este aviso?')) return; return admRes(sb.from('avisos').delete().eq('id', +a1), 'Aviso borrado.'); }
+          if (cmd === 'admsec') { st.admSec = a1; st.admMsg = ''; try { app().cerrarMenu(); } catch (e) {} window.scrollTo(0, 0); return pintar(); }
           if (cmd === 'admrep') { st.repFiltro = a1; return pintar(); }
           if (cmd === 'admrepest') return admRes(sb.from('reportes').update({ estado: a2, actualizado: new Date().toISOString() }).eq('id', +a1), a2 === 'resuelto' ? 'Reporte marcado como resuelto.' : 'Reporte marcado como visto.');
           if (cmd === 'admrepresp') {
