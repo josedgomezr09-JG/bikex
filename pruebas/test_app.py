@@ -1048,7 +1048,8 @@ let S0=L().ses||null;const ses=()=>S0;
 window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:S0}}),onAuthStateChange(){},signInWithOtp:async a=>{if(a.options&&a.options.shouldCreateUser===false&&!L().users.find(u=>u.email===a.email))return {error:{message:'Signups not allowed for otp'}};__sb.otp=a.email;return {}},
   verifyOtp:async a=>{if(a.token!=='123456')return {error:{message:'x'}};S0={user:{id:'u-'+a.email,email:a.email},access_token:'at-'+a.email,refresh_token:'rt-'+a.email};__sb.codigos=(__sb.codigos||0)+1;const d=L();d.ses=S0;if(!d.users.find(u=>u.email===a.email))d.users.push({email:a.email,creado:new Date().toISOString()});G(d);return {data:{session:S0}}},
   signOut:async()=>{S0=null;const d=L();d.ses=null;G(d)},stopAutoRefresh(){},
-  signInWithPassword:async a=>{if(a.email!=='revisor@ejemplo.com'||a.password!=='Clave-Prueba-1')return {error:{message:'Invalid login credentials'}};S0={user:{id:'u-'+a.email,email:a.email},access_token:'at-'+a.email,refresh_token:'rt-'+a.email};const d=L();d.ses=S0;if(!d.users.find(u=>u.email===a.email))d.users.push({email:a.email,creado:new Date().toISOString()});G(d);return {data:{session:S0}}},
+  updateUser:async a=>{if(!S0)return {error:{message:'sin sesión'}};const d=L();d.pw=d.pw||{};d.pw[S0.user.email]=a.password;G(d);return {data:{user:S0.user}}},
+  signInWithPassword:async a=>{const d0=L();const ok=(a.email==='revisor@ejemplo.com'&&a.password==='Clave-Prueba-1')||((d0.pw||{})[a.email]&&d0.pw[a.email]===a.password);if(!ok)return {error:{message:'Invalid login credentials'}};S0={user:{id:'u-'+a.email,email:a.email},access_token:'at-'+a.email,refresh_token:'rt-'+a.email};const d=L();d.ses=S0;if(!d.users.find(u=>u.email===a.email))d.users.push({email:a.email,creado:new Date().toISOString()});G(d);return {data:{session:S0}}},
   setSession:async t=>{const m=/^rt-(.+)$/.exec(t.refresh_token||'');if(!m)return {error:{message:'invalid refresh token'}};S0={user:{id:'u-'+m[1],email:m[1]},access_token:t.access_token,refresh_token:t.refresh_token};const d=L();d.ses=S0;G(d);return {data:{session:S0}}}},
   from:Q,
   rpc:async(n,p)=>{const d=L(),adm=!!S0&&d.admins.includes(S0.user.email);if(n==='es_admin')return {data:adm};if(n==='borrar_mi_cuenta'){if(!S0)return {error:{message:'inicia sesión primero'}};const id=S0.user.id;d.t.respaldos=d.t.respaldos.filter(r=>r.user_id!==id);d.t.suscripciones=d.t.suscripciones.filter(r=>r.user_id!==id);d.users=d.users.filter(u=>'u-'+u.email!==id);d.borradas=(d.borradas||0)+1;G(d);return {data:null}}if(n==='registrar_uso'){d.disp=d.disp||{};d.disp[p.p_disp]=p.p_plat;d.ev=d.ev||{};for(const k in p.p_ev)d.ev[k]=(d.ev[k]||0)+p.p_ev[k];if(S0){d.act=d.act||{};d.act[S0.user.email]=(d.act[S0.user.email]||0)+(p.p_ev.abrir||0)}G(d);return {data:null}}if(!adm)return {error:{message:'solo administrador'}};
@@ -1080,34 +1081,55 @@ def admsec(pg, k):
     pg.wait_for_selector(f"[data-act='nube:admsec|{k}']"); pg.click(f".admChips [data-act='nube:admsec|{k}']")
 
 
-def entrar_codigo(pg, correo, nombre=None, en="main"):
+def entrar_codigo(pg, correo, nombre=None, en="main", clave="Clave-123"):
+    """Entra con código al correo (primera vez) y luego crea la contraseña (o la omite si ya la tenía)."""
     pg.wait_for_selector(f"{en} #nbCorreo")
     if pg.locator(f"{en} [data-act='nube:modo|registro']").count():
-        pg.click(f"{en} [data-act='nube:modo|{'registro' if nombre else 'entrar'}']"); pg.wait_for_selector(f"{en} #nbCorreo")
+        if nombre: pg.click(f"{en} [data-act='nube:modo|registro']")
+        else:
+            pg.click(f"{en} [data-act='nube:modo|entrar']"); pg.wait_for_selector(f"{en} [data-act='nube:concodigo|1']"); pg.click(f"{en} [data-act='nube:concodigo|1']")
+        pg.wait_for_selector(f"{en} #nbCorreo")
     pg.fill(f"{en} #nbCorreo", correo)
     if nombre and pg.locator("#nbNombre").count(): pg.fill("#nbNombre", nombre)
     pg.click(f"{en} [data-act='nube:enviar']"); pg.wait_for_selector(f"{en} #nbCod")
     pg.fill("#nbCod", "123456"); pg.click("[data-act='nube:verificar']")
+    pg.wait_for_selector("#nbC1")
+    if not nombre and pg.locator("[data-act='nube:omitirclave']").count() and clave is None:
+        pg.click("[data-act='nube:omitirclave']")
+    else:
+        pg.fill("#nbC1", clave or "Clave-123"); pg.fill("#nbC2", clave or "Clave-123"); pg.click("[data-act='nube:crearclave']")
+    pg.wait_for_selector("#nbC1", state="detached")
 
 
-@caso("NUBE", "NB-01", "Cuenta con código al correo: crea la cuenta, guarda en la nube, al salir limpia el teléfono y al volver trae todo")
+def entrar_clave(pg, correo, clave="Clave-123"):
+    pg.wait_for_selector("#nbClave"); pg.fill("#nbCorreo", correo); pg.fill("#nbClave", clave); pg.click("[data-act='nube:clave']")
+
+
+@caso("NUBE", "NB-01", "Primera vez: código al correo y crear contraseña; después entra con contraseña sin código; al salir limpia el teléfono")
 def _(b):
     if not PWA: raise Fallo("OMITIDA")
     ctx, pg = con_nube(b)
-    check(pg.locator("#lPw").count() == 0, "pide contraseña")
+    check(pg.locator("#lPw").count() == 0, "pide la contraseña local vieja")
     pg.wait_for_selector("#nbCorreo"); pg.click("[data-act='nube:modo|registro']"); pg.wait_for_selector("#nbNombre")
     pg.fill("#nbCorreo", "malo"); pg.fill("#nbNombre", "Andrés"); pg.click("[data-act='nube:enviar']")
     check(espera_texto(pg, ".msg", "correo válido"), "aceptó correo inválido")
-    pg.fill("#nbCorreo", "andres@ejemplo.com"); pg.fill("#nbNombre", "Andrés"); pg.click("[data-act='nube:enviar']"); pg.wait_for_selector("#nbCod")
+    pg.fill("#nbCorreo", "andres@ejemplo.com"); pg.click("[data-act='nube:enviar']"); pg.wait_for_selector("#nbCod")
     pg.fill("#nbCod", "111111"); pg.click("[data-act='nube:verificar']"); check(espera_texto(pg, ".msg", "incorrecto"), "aceptó código malo")
-    pg.fill("#nbCod", "123456"); pg.click("[data-act='nube:verificar']")
+    pg.fill("#nbCod", "123456"); pg.click("[data-act='nube:verificar']"); pg.wait_for_selector("#nbC1")
+    check(pg.locator("[data-act='nube:omitirclave']").count() == 0, "al registrarse dejó omitir la contraseña")
+    pg.fill("#nbC1", "abc"); pg.fill("#nbC2", "abc"); pg.click("[data-act='nube:crearclave']"); check(espera_texto(pg, ".msg", "mínimo 6"), "aceptó clave corta")
+    pg.fill("#nbC1", "Clave-123"); pg.fill("#nbC2", "Clave-124"); pg.click("[data-act='nube:crearclave']"); check(espera_texto(pg, ".msg", "no coinciden"), "aceptó claves distintas")
+    pg.fill("#nbC2", "Clave-123"); pg.click("[data-act='nube:crearclave']")
     moto(pg, presets=False); tanquear(pg, 10000, 20000, 2)
     pg.wait_for_function("__sb.resp('u-andres@ejemplo.com')?.vehs?.[0]?.tanq?.length===1", timeout=8000)
-    ir(pg, "cuenta"); pg.click("[data-act=salir]"); pg.wait_for_selector("#nbCorreo")
+    ir(pg, "cuenta"); pg.click("[data-act=salir]"); pg.wait_for_selector("#nbClave")
     check(pg.evaluate("localStorage.getItem('motoApp2')") is None, "dejó los datos en el teléfono")
-    entrar_codigo(pg, "andres@ejemplo.com")
+    check("andres@ejemplo.com" in pg.inner_text("main"), "no recuerda la cuenta en el teléfono")
+    codigos = pg.evaluate("__sb.codigos")
+    entrar_clave(pg, "andres@ejemplo.com", "mala-123"); check(espera_texto(pg, ".msg", "incorrectos"), "aceptó contraseña mala")
+    entrar_clave(pg, "andres@ejemplo.com", "Clave-123")
     pg.wait_for_function("window.__moto.S.tanq.length===1", timeout=8000)
-    check(S(pg)["cuenta"]["nombre"] == "Andrés", S(pg)["cuenta"])
+    check(S(pg)["cuenta"]["nombre"] == "Andrés" and pg.evaluate("__sb.codigos") == codigos, "pidió código o perdió el nombre")
     ir(pg, "cuenta"); pg.click("[data-act=salir]"); entrar_codigo(pg, "laura@ejemplo.com", "Laura")
     pg.wait_for_selector("#mMar", timeout=8000)
     check(not S(pg)["vehs"], "Laura vio datos de Andrés")
@@ -1250,20 +1272,24 @@ def _(b):
     check(not pg._errs, pg._errs); ctx.close()
 
 
-@caso("NUBE", "NB-04", "Pantalla de entrada con dos opciones: Iniciar sesión y Registrarme")
+@caso("NUBE", "NB-04", "Entrada: Iniciar sesión (contraseña) y Registrarme; ¿Olvidaste tu contraseña? pide código y cambia la contraseña")
 def _(b):
     if not PWA: raise Fallo("OMITIDA")
     ctx, pg = con_nube(b); pg.wait_for_selector("#nbCorreo")
     check(pg.locator("[data-act='nube:modo|entrar']").count() == 1 and pg.locator("[data-act='nube:modo|registro']").count() == 1, "faltan las pestañas")
-    check(pg.locator("#nbNombre").count() == 0, "iniciar sesión no debe pedir nombre")
-    pg.fill("#nbCorreo", "nuevo@ejemplo.com"); pg.click("[data-act='nube:enviar']")
+    check(pg.locator("#nbNombre").count() == 0 and pg.locator("#nbClave").count() == 1, "iniciar sesión debe pedir correo y contraseña")
+    pg.click("[data-act='nube:concodigo|1']"); pg.fill("#nbCorreo", "nuevo@ejemplo.com"); pg.click("[data-act='nube:enviar']")
     check(espera_texto(pg, ".msg", "todavía no tiene cuenta"), "dejó entrar a un correo sin cuenta"); pg.wait_for_selector("#nbNombre")
     pg.click("[data-act='nube:enviar']"); check(espera_texto(pg, ".msg", "Escribe tu nombre"), "registró sin nombre")
-    pg.fill("#nbNombre", "Nuevo"); pg.click("[data-act='nube:enviar']"); pg.wait_for_selector("#nbCod")
-    pg.fill("#nbCod", "123456"); pg.click("[data-act='nube:verificar']"); pg.wait_for_selector("#mMar")
-    check(S(pg)["cuenta"]["nombre"] == "Nuevo", S(pg)["cuenta"])
-    pg.click("text=← Volver · entrar con otra cuenta"); pg.wait_for_selector("#nbCorreo")
-    pg.click("[data-act='nube:modo|entrar']"); pg.fill("#nbCorreo", "nuevo@ejemplo.com"); pg.click("[data-act='nube:enviar']"); pg.wait_for_selector("#nbCod")
+    entrar_codigo(pg, "nuevo@ejemplo.com", "Nuevo", clave="Primera-1"); pg.wait_for_selector("#mMar")
+    pg.click("text=← Volver · entrar con otra cuenta"); pg.wait_for_selector("#nbClave")
+    pg.fill("#nbCorreo", "nuevo@ejemplo.com"); pg.click("[data-act='nube:olvide']"); pg.wait_for_selector("text=Recupera tu contraseña")
+    check(pg.input_value("#nbCorreo") == "nuevo@ejemplo.com", "no conservó el correo")
+    pg.click("[data-act='nube:enviar']"); pg.wait_for_selector("#nbCod"); pg.fill("#nbCod", "123456"); pg.click("[data-act='nube:verificar']")
+    pg.wait_for_selector("text=Crea tu nueva contraseña"); check(pg.locator("[data-act='nube:omitirclave']").count() == 0, "al recuperar dejó omitir")
+    pg.fill("#nbC1", "Nueva-222"); pg.fill("#nbC2", "Nueva-222"); pg.click("[data-act='nube:crearclave']"); pg.wait_for_selector("#mMar")
+    pg.click("text=← Volver · entrar con otra cuenta"); entrar_clave(pg, "nuevo@ejemplo.com", "Primera-1"); check(espera_texto(pg, ".msg", "incorrectos"), "la clave vieja sigue sirviendo")
+    entrar_clave(pg, "nuevo@ejemplo.com", "Nueva-222"); pg.wait_for_selector("#mMar")
     check(not pg._errs, pg._errs); ctx.close()
 
 
@@ -1404,14 +1430,17 @@ def _(b):
     check(not pg._errs, pg._errs); ctx.close()
 
 
-@caso("NUBE", "DEL-01", "Eliminar mi cuenta: pide escribir ELIMINAR, borra la cuenta y los datos de la nube y del teléfono")
+@caso("NUBE", "DEL-01", "Eliminar mi cuenta (nube): verifica con código al correo y borra la cuenta y los datos")
 def _(b):
     if not PWA: raise Fallo("OMITIDA")
     ctx, pg = con_nube(b); entrar_codigo(pg, "borrar@ejemplo.com", "Borrar"); moto(pg, presets=False); tanquear(pg, 10000, 20000, 2)
     pg.wait_for_function("__sb.resp('u-borrar@ejemplo.com')?.vehs?.length===1", timeout=8000)
-    ir(pg, "cuenta"); pg.click("[data-act=borrarcuenta]"); pg.fill("#cfBorrar", "borrar"); pg.click("[data-act=borrarcuenta2]")
-    check(espera_texto(pg, "main", "Escribe ELIMINAR"), "borró sin confirmar")
-    pg.fill("#cfBorrar", "ELIMINAR"); pg.once("dialog", lambda d: d.accept()); pg.click("[data-act=borrarcuenta2]")
+    ir(pg, "cuenta"); pg.click("[data-act=borrarcuenta]"); otp0 = pg.evaluate("__sb.codigos")
+    pg.click("[data-act=borrarcodigo]"); pg.wait_for_selector("#cfCodigo")
+    check(pg.evaluate("__sb.otp") == "borrar@ejemplo.com", "no envió el código al correo de la cuenta")
+    pg.fill("#cfCodigo", "000000"); pg.click("[data-act=borrarcuenta2]"); check(espera_texto(pg, "main", "Código incorrecto"), "borró con código malo")
+    check(pg.evaluate("__sb.resp('u-borrar@ejemplo.com')") is not None, "borró antes de verificar")
+    pg.fill("#cfCodigo", "123456"); pg.once("dialog", lambda d: d.accept()); pg.click("[data-act=borrarcuenta2]")
     pg.wait_for_selector("#nbCorreo")
     check(pg.evaluate("__sb.resp('u-borrar@ejemplo.com')") is None and pg.evaluate("__sb.db.borradas") == 1, "quedaron datos en la nube")
     check(pg.evaluate("localStorage.getItem('motoApp2')") is None, "quedaron datos en el teléfono")
@@ -1421,11 +1450,23 @@ def _(b):
 @caso("NUBE", "REV-01", "Cuenta de revisión: entrar con correo y contraseña (para los revisores de Google)")
 def _(b):
     if not PWA: raise Fallo("OMITIDA")
-    ctx, pg = con_nube(b); pg.wait_for_selector("#nbCorreo"); pg.click("[data-act='nube:conclave|1']"); pg.wait_for_selector("#nbClave")
-    pg.fill("#nbCorreo", "revisor@ejemplo.com"); pg.fill("#nbClave", "mala"); pg.click("[data-act='nube:clave']")
+    ctx, pg = con_nube(b); entrar_clave(pg, "revisor@ejemplo.com", "mala")
     check(espera_texto(pg, ".msg", "incorrectos"), "aceptó contraseña mala")
-    pg.fill("#nbClave", "Clave-Prueba-1"); pg.click("[data-act='nube:clave']"); pg.wait_for_selector("#mMar")
+    entrar_clave(pg, "revisor@ejemplo.com", "Clave-Prueba-1"); pg.wait_for_selector("#mMar")
     check(S(pg)["cuenta"]["correo"] == "revisor@ejemplo.com", S(pg)["cuenta"]); check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("NUBE", "BIO-01", "Face ID / huella: después de cerrar sesión entra a su cuenta guardada sin contraseña ni código")
+def _(b):
+    if not PWA: raise Fallo("OMITIDA")
+    ctx, pg = con_nube(b); cdp, aid = autenticador(ctx, pg); pg.reload()
+    entrar_codigo(pg, "bio@ejemplo.com", "Bio"); moto(pg, presets=False); tanquear(pg, 10000, 20000, 2)
+    ir(pg, "cuenta"); pg.click("[data-act=bioActivar]"); check(espera_texto(pg, "main", "activado"), "no activó Face ID")
+    pg.click("[data-act=salir]"); pg.wait_for_selector("[data-act='nube:bio|bio@ejemplo.com']")
+    codigos = pg.evaluate("__sb.codigos"); pg.click("[data-act='nube:bio|bio@ejemplo.com']")
+    pg.wait_for_function("window.__moto.S.cuenta&&window.__moto.S.cuenta.correo==='bio@ejemplo.com'&&window.__moto.S.tanq.length===1", timeout=8000)
+    check(pg.evaluate("__sb.codigos") == codigos, "pidió código")
+    check(not pg._errs, pg._errs); ctx.close()
 
 
 @caso("PRO", "PLAY-01", "App de Google Play: no muestra precios ni pagos externos, pero respeta el Pro que la cuenta ya tiene")
@@ -1454,6 +1495,22 @@ def _(b):
     check(espera_texto(pg, "main h1", "Avisos") and pg.locator("#avTit").count() == 1 and pg.locator("#ajMes").count() == 0, "no cambió a Avisos")
     admsec(pg, "ajustes"); check(pg.locator("#ajMes").count() == 1 and pg.locator("#avTit").count() == 0, "no cambió a Ajustes")
     check(not pg._errs, pg._errs); ctx.close()
+
+
+@caso("UI", "CTA-01", "Cuenta ordenada por secciones; Cerrar sesión y Eliminar cuenta juntas; borrar pide la contraseña")
+def _(b):
+    ctx, pg = listo(b, presets=False); ir(pg, "cuenta")
+    hs = [x.strip() for x in pg.locator("main h2.secCta").all_inner_texts()]
+    check(hs[0].endswith("Perfil") and hs[-1].endswith("Sesión y cuenta") and any(h.endswith("Seguridad") for h in hs), hs)
+    caja = pg.locator("main .card", has=pg.locator("[data-act=salir]"))
+    check(caja.locator("[data-act=borrarcuenta]").count() == 1, "cerrar sesión y eliminar cuenta no están juntas")
+    pg.click("[data-act=borrarcuenta]"); pg.wait_for_selector("#cfClave")
+    pg.fill("#cfClave", "otra"); pg.click("[data-act=borrarcuenta2]"); check(espera_texto(pg, "main", "no es correcta"), "borró con contraseña mala")
+    check(S(pg)["vehs"], "borró sin verificar")
+    pg.fill("#cfClave", "1234"); pg.once("dialog", lambda d: d.accept()); pg.click("[data-act=borrarcuenta2]")
+    pg.wait_for_selector("#rNom, #lUsu", timeout=8000)
+    check(pg.evaluate("localStorage.getItem('motoApp2')") in (None, "null") or not __import__("json").loads(pg.evaluate("localStorage.getItem('motoApp2')") or "{}").get("vehs"), "quedaron datos")
+    sin_errores(pg); ctx.close()
 
 # =====================================================================
 def main():

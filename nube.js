@@ -9,6 +9,8 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pintar = () => { try { app() && app().render(); } catch (e) {} };
   const aviso = m => { st.msg = m; pintar(); };
+  // mensaje sin volver a dibujar la pantalla (no borra lo que la persona escribió)
+  const avisoSuave = m => { st.msg = m; const e = document.querySelector('.msg[role=status]'); if (e) e.textContent = m; else pintar(); };
   const val = sel => (document.querySelector(sel)?.value || '').trim();
   function cargar(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('sin internet')); document.head.appendChild(s); }); }
 
@@ -71,7 +73,7 @@
   }
   async function cambiarCuenta(email) {
     const c = guardadas().find(x => x.email === email);
-    if (!c || (st.sesion && st.sesion.user.email === email)) return;
+    if (!c || (st.sesion && st.sesion.user.email === email && app().sesion())) return;
     if (!navigator.onLine) return aviso('Necesitas internet para cambiar de cuenta.');
     st.msg = 'Cambiando a ' + email + '…'; pintar();
     clearTimeout(tSubir);
@@ -88,6 +90,15 @@
     let N = null; try { N = await leerNube(); } catch (e) {}
     app().cambiarA(email, c.nombre, N);
     await revisarPro(); await cargarMisReportes().catch(() => {}); pintar();
+  }
+  async function terminarEntrada() {
+    let N = null; try { N = await leerNube(); } catch (e) {}
+    await revisarAdmin(); cargarMisReportes().catch(() => {});
+    recordarCuenta(st.sesion, { nombre: st.nombre, admin: st.admin });
+    const correo = st.sesion.user.email, nombre = st.nombre;
+    st.porCodigo = false; st.conectando = false; st.nombre = '';
+    app().entrarNube(correo, nombre, N);
+    await revisarPro(); await subir(); pintar();
   }
   async function agregarCuenta() {
     clearTimeout(tSubir);
@@ -255,28 +266,66 @@
     authHTML() {
       const msg = `<div class="msg" role="status">${esc(st.msg)}</div>`;
       if (!st.listo) return '<h1>VehiX</h1><p class="mut">Conectando…</p>';
-      const reg = st.modo === 'registro';
-      const pest = (m, t) => `<button type="button" role="tab" aria-selected="${st.modo === m}" data-act="nube:modo|${m}" style="flex:1;min-height:44px;border-radius:12px;font-weight:700;${st.modo === m ? 'background:var(--acc2);color:#fff;border-color:var(--acc2)' : ''}">${t}</button>`;
-      if (!st.esperandoCodigo) return `<div role="tablist" aria-label="Entrar o crear cuenta" style="display:flex;gap:8px">${pest('entrar', 'Iniciar sesión')}${pest('registro', 'Registrarme')}</div>
-        <h1>${reg ? 'Crea tu cuenta' : 'Bienvenido de nuevo'}</h1><p class="mut" style="margin-top:-6px">${reg ? 'Es gratis. Te enviamos un código a tu correo para confirmarlo.' : 'Escribe tu correo y te enviamos un código para entrar. No necesitas contraseña.'}</p>
-        ${reg ? `<label>Tu nombre<input id="nbNombre" autocomplete="name" value="${esc(st.nombre)}"></label>` : ''}
-        <label>Correo electrónico<input id="nbCorreo" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="tucorreo@ejemplo.com" value="${esc(st.correo || app()?.correo() || '')}"></label>
-        ${!reg && st.conClave ? `<label>Contraseña<input id="nbClave" type="password" autocomplete="current-password"></label>
-        <button class="pri" data-act="nube:clave"${st.ocupado ? ' disabled' : ''}>Entrar</button>${msg}
-        <button type="button" class="link" data-act="nube:conclave|0">Entrar con código al correo</button>` : `<button class="pri" data-act="nube:enviar"${st.ocupado ? ' disabled' : ''}>${reg ? 'Crear cuenta' : 'Enviarme el código'}</button>${msg}
-        ${reg ? '' : '<button type="button" class="link sm" data-act="nube:conclave|1">¿Tienes contraseña? Entrar con contraseña</button>'}`}
-        <p class="sm mut" style="margin:0">Al entrar aceptas los <a href="terminos.html" target="_blank" rel="noopener">Términos</a> y autorizas el tratamiento de tus datos según la <a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>.</p>`;
-      return `<h1>Revisa tu correo</h1><p class="mut" style="margin-top:-6px">Escribe el código que enviamos a <b>${esc(st.correo)}</b>. Puede tardar un minuto; mira también en Spam.</p>
+      const legal = `<p class="sm mut" style="margin:0">Al entrar aceptas los <a href="terminos.html" target="_blank" rel="noopener">Términos</a> y autorizas el tratamiento de tus datos según la <a href="privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>.</p>`;
+      // Paso 3 (solo la primera vez): crear la contraseña
+      if (st.paso === 'clave') return `<h1>${st.recuperar ? 'Crea tu nueva contraseña' : 'Crea tu contraseña'}</h1><p class="mut" style="margin-top:-6px">La usarás para entrar de ahora en adelante (o con ${esc(app()?.bioNombre?.() || 'Face ID')}, si lo activas en Cuenta → Seguridad). El código al correo solo se pide la primera vez.</p>
+        <label>Contraseña (mínimo 6)<input id="nbC1" type="password" autocomplete="new-password"></label>
+        <label>Repítela<input id="nbC2" type="password" autocomplete="new-password"></label>
+        <button class="pri" data-act="nube:crearclave"${st.ocupado ? ' disabled' : ''}>Guardar y entrar</button>${msg}
+        ${st.modo !== 'registro' && !st.recuperar ? '<button type="button" class="link sm" data-act="nube:omitirclave">Ya tengo contraseña, entrar sin cambiarla</button>' : ''}`;
+      // Paso 2: el código del correo
+      if (st.esperandoCodigo) return `<h1>Revisa tu correo</h1><p class="mut" style="margin-top:-6px">Escribe el código que enviamos a <b>${esc(st.correo)}</b>. Puede tardar un minuto; mira también en Spam.</p>
         <label>Código<input id="nbCod" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456"></label>
-        <button class="pri" data-act="nube:verificar"${st.ocupado ? ' disabled' : ''}>Entrar</button>${msg}
+        <button class="pri" data-act="nube:verificar"${st.ocupado ? ' disabled' : ''}>Continuar</button>${msg}
         <div class="row" style="justify-content:center;gap:8px"><button class="link" data-act="nube:enviar">Enviar otro código</button><button class="link" data-act="nube:otro">Cambiar correo</button></div>`;
+      const reg = st.modo === 'registro', codigo = !reg && st.porCodigo;
+      const pest = (m, t) => `<button type="button" role="tab" aria-selected="${st.modo === m}" data-act="nube:modo|${m}" style="flex:1;min-height:44px;border-radius:12px;font-weight:700;${st.modo === m ? 'background:var(--acc2);color:#fff;border-color:var(--acc2)' : ''}">${t}</button>`;
+      const tabs = `<div role="tablist" aria-label="Entrar o crear cuenta" style="display:flex;gap:8px">${pest('entrar', 'Iniciar sesión')}${pest('registro', 'Registrarme')}</div>`;
+      const correo = `<label>Correo electrónico<input id="nbCorreo" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="tucorreo@ejemplo.com" value="${esc(st.correo || app()?.correo() || '')}"></label>`;
+      if (reg) return `${tabs}<h1>Crea tu cuenta</h1><p class="mut" style="margin-top:-6px">Es gratis. Te enviamos un código a tu correo para confirmarlo y luego creas tu contraseña.</p>
+        <label>Tu nombre<input id="nbNombre" autocomplete="name" value="${esc(st.nombre)}"></label>${correo}
+        <button class="pri" data-act="nube:enviar"${st.ocupado ? ' disabled' : ''}>Crear cuenta</button>${msg}${legal}`;
+      if (codigo) return `${tabs}<h1>${st.recuperar ? 'Recupera tu contraseña' : 'Entrar con código'}</h1><p class="mut" style="margin-top:-6px">${st.recuperar ? 'Te enviamos un código a tu correo y luego creas una contraseña nueva.' : 'Para la primera vez en este teléfono. Después de entrar creas tu contraseña.'}</p>
+        ${correo}<button class="pri" data-act="nube:enviar"${st.ocupado ? ' disabled' : ''}>Enviarme el código</button>${msg}
+        <button type="button" class="link" data-act="nube:concodigo|0">← Entrar con contraseña</button>${legal}`;
+      // Iniciar sesión: cuentas guardadas (Face ID / huella) + correo y contraseña
+      const L = guardadas(), conBio = e => app()?.bioPara?.(e);
+      const lista = L.length ? `<div class="card" style="display:grid;gap:4px;padding:10px 14px"><span class="sm mut">Cuentas en este teléfono</span>${L.map(c => `<div class="between" style="gap:8px;padding:6px 0;border-top:1px solid var(--line)">
+          <button type="button" class="link" data-act="nube:usar|${esc(c.email)}" style="text-align:left;padding:0"><b>${c.admin ? '🛠️' : '👤'} ${esc(c.nombre || c.email.split('@')[0])}</b><br><span class="sm mut">${esc(c.email)}</span></button>
+          <span class="row" style="gap:4px;flex-wrap:nowrap">${conBio(c.email) ? `<button class="pri" data-act="nube:bio|${esc(c.email)}">${esc(app().bioNombre())}</button>` : ''}<button class="ghost" data-act="nube:olvidar|${esc(c.email)}" aria-label="Quitar ${esc(c.email)} de este teléfono">✕</button></span></div>`).join('')}</div>` : '';
+      return `${tabs}<h1>Bienvenido de nuevo</h1>${lista}
+        ${correo}<label>Contraseña<input id="nbClave" type="password" autocomplete="current-password"></label>
+        <button class="pri" data-act="nube:clave"${st.ocupado ? ' disabled' : ''}>Entrar</button>${msg}
+        <div style="display:grid;gap:2px;justify-items:center"><button type="button" class="link" data-act="nube:olvide">¿Olvidaste tu contraseña?</button>
+        <button type="button" class="link sm" data-act="nube:concodigo|1">¿Primera vez en este teléfono? Entrar con código</button></div>${legal}`;
     },
     // Para quien ya usaba VehiX en este teléfono sin cuenta en la nube
     conectarHTML() {
-      if (st.sesion || !st.listo) return '';
-      return `<div class="card" style="border-color:var(--acc2);display:grid;gap:10px;margin-bottom:16px"><b>☁️ Guarda tus datos en tu cuenta (gratis)</b><span class="sm mut" style="margin-top:-6px">Así no se pierden si cambias o pierdes el teléfono. Se suben los datos que ya tienes aquí.</span>${this.authHTML().replace(/<div role="tablist"[\s\S]*?<\/div>/, '').replace(/<h1>[^<]*<\/h1>/, '').replace(/<p class="mut" style="margin-top:-6px">[\s\S]*?<\/p>/, '').replace(/<label>Tu nombre[\s\S]*?<\/label>/, '').replace('>Crear cuenta<', '>Enviarme el código<')}</div>`;
+      if ((st.sesion && st.paso !== 'clave') || !st.listo) return '';
+      st.porCodigo = true; st.modo = 'entrar';
+      return `<div class="card" style="border-color:var(--acc2);display:grid;gap:10px;margin-bottom:16px"><b>☁️ Guarda tus datos en tu cuenta (gratis)</b><span class="sm mut" style="margin-top:-6px">Así no se pierden si cambias o pierdes el teléfono. Se suben los datos que ya tienes aquí.</span>${this.authHTML().replace(/<div role="tablist"[\s\S]*?<\/div>/, '').replace(/<h1>[^<]*<\/h1>/, '').replace(/<p class="mut" style="margin-top:-6px">[\s\S]*?<\/p>/, '').replace(/<button type="button" class="link" data-act="nube:concodigo\|0">[^<]*<\/button>/, '').replace(/<p class="sm mut" style="margin:0">Al entrar[\s\S]*?<\/p>/, '')}</div>`;
     },
     conectado: () => !!st.sesion,
+    cambiarClaveHTML() {
+      if (!st.sesion) return '';
+      return `<h3 style="margin:16px 0 8px">Cambiar contraseña</h3><div class="card" style="display:grid;gap:10px">
+        <div class="g2"><label>Nueva contraseña<input id="ncC1" type="password" autocomplete="new-password"></label><label>Repítela<input id="ncC2" type="password" autocomplete="new-password"></label></div>
+        <div class="msg">${esc(st.claveMsg || '')}</div><div><button data-act="nube:nuevaclave">Cambiar</button></div></div>`;
+    },
+    // Verificación antes de borrar la cuenta: código al correo de la cuenta
+    async codigoBorrar() {
+      if (!st.sesion) return 'Inicia sesión primero.';
+      if (!navigator.onLine) return 'Necesitas internet.';
+      const { error } = await sb.auth.signInWithOtp({ email: st.sesion.user.email, options: { shouldCreateUser: false } });
+      if (error) return /rate|seconds/i.test(error.message) ? 'Espera un minuto antes de pedir otro código.' : 'No se pudo enviar el código: ' + error.message;
+      return 'ok';
+    },
+    async verificarBorrar(codigo) {
+      if (!st.sesion) return 'Inicia sesión primero.';
+      const { data, error } = await sb.auth.verifyOtp({ email: st.sesion.user.email, token: codigo, type: 'email' });
+      if (error || !data.session) return 'Código incorrecto o vencido. Pide otro.';
+      st.sesion = data.session; return 'ok';
+    },
     // Formulario para reportar un fallo o enviar una sugerencia
     reporteForm(seccion) {
       st.repSec = seccion;
@@ -311,7 +360,7 @@
     cuentasHTML() {
       if (!st.sesion) return '';
       const yo = st.sesion.user.email, L = guardadas();
-      return `<div class="card" style="display:grid;gap:8px;margin-bottom:16px"><b>Cuentas en este teléfono</b>
+      return `<div class="card" style="display:grid;gap:8px;margin-bottom:16px">
         ${L.map(c => `<div class="between" style="gap:8px;padding:8px 0;border-top:1px solid var(--line)"><span>${c.admin ? '🛠️' : '👤'} ${esc(c.nombre || c.email.split('@')[0])}<br><span class="sm mut">${esc(c.email)}</span></span>
           ${c.email === yo ? '<span class="tag ok">En uso</span>' : `<button class="pri" data-act="nube:cambiar|${esc(c.email)}">Cambiar</button>`}</div>`).join('')}
         <button class="ghost" data-act="nube:agregar">+ Agregar otra cuenta</button>
@@ -389,27 +438,40 @@
           }
           return;
         }
-        if (cmd === 'conclave') { st.conClave = a1 === '1'; st.msg = ''; return pintar(); }
+        if (cmd === 'concodigo') { st.porCodigo = a1 === '1'; st.recuperar = false; st.msg = ''; return pintar(); }
+        if (cmd === 'omitirclave') { st.paso = ''; return terminarEntrada(); }
+        if (cmd === 'olvide') { st.correo = val('#nbCorreo').toLowerCase() || st.correo; st.porCodigo = true; st.recuperar = true; st.msg = ''; return pintar(); }
+        if (cmd === 'nuevaclave') {
+          const a = document.querySelector('#ncC1')?.value || '', b = document.querySelector('#ncC2')?.value || '';
+          if (a.length < 6) { st.claveMsg = 'Mínimo 6 caracteres.'; return pintar(); }
+          if (a !== b) { st.claveMsg = 'Las contraseñas no coinciden.'; return pintar(); }
+          const { error } = await sb.auth.updateUser({ password: a });
+          st.claveMsg = error ? 'No se pudo cambiar: ' + error.message : 'Contraseña cambiada.'; return pintar();
+        }
+        if (cmd === 'usar') { st.correo = a1; st.porCodigo = false; st.msg = ''; pintar(); setTimeout(() => document.querySelector('#nbClave')?.focus(), 50); return; }
+        if (cmd === 'olvidar') { if (!confirm('¿Quitar ' + a1 + ' de este teléfono?')) return; guardarLista(guardadas().filter(c => c.email !== a1)); return pintar(); }
+        if (cmd === 'bio') {
+          try { await app().bioVerificarPara(a1); } catch (e) { return aviso(e && e.name === 'NotAllowedError' ? 'No se pudo verificar. Intenta otra vez o usa tu contraseña.' : 'No se pudo usar ' + app().bioNombre() + ': ' + (e && e.message || e)); }
+          return cambiarCuenta(a1, true);
+        }
         if (cmd === 'clave') {
           const c = val('#nbCorreo').toLowerCase(), pw = document.querySelector('#nbClave')?.value || '';
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) || !pw) return aviso('Escribe tu correo y tu contraseña.');
           st.correo = c; st.ocupado = true; aviso('Entrando…');
           const { data, error } = await sb.auth.signInWithPassword({ email: c, password: pw });
           st.ocupado = false;
-          if (error || !data.session) return aviso('Correo o contraseña incorrectos.');
-          st.sesion = data.session; st.msg = ''; st.conClave = false;
-          let N = null; try { N = await leerNube(); } catch (e) {}
-          await revisarAdmin();
-          recordarCuenta(data.session, { admin: st.admin });
-          app().entrarNube(c, '', N);
-          await revisarPro(); await subir(); return pintar();
+          if (error || !data.session) return aviso('Correo o contraseña incorrectos. Si nunca creaste contraseña, entra con código.');
+          st.sesion = data.session; st.msg = '';
+          if (document.querySelector('#nbClave')) document.querySelector('#nbClave').value = '';
+          return terminarEntrada();
         }
-        if (cmd === 'modo') { st.modo = a1 === 'registro' ? 'registro' : 'entrar'; st.msg = ''; return pintar(); }
+        if (cmd === 'modo') { st.recuperar = false; st.modo = a1 === 'registro' ? 'registro' : 'entrar'; st.msg = ''; return pintar(); }
         if (k === 'enviar') {
           const yaUsa = !!(app() && app().sesion()); // ya usa VehiX en este teléfono y conecta su correo
           const c = (val('#nbCorreo') || st.correo).toLowerCase(), reg = yaUsa || st.modo === 'registro';
-          if (reg && !yaUsa && !st.esperandoCodigo && !val('#nbNombre')) return aviso('Escribe tu nombre.');
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) return aviso('Escribe un correo válido.');
+          if (document.querySelector('#nbNombre')) st.nombre = val('#nbNombre'); if (document.querySelector('#nbCorreo')) st.correo = c;   // no borrar lo escrito si hay un error
+          if (reg && !yaUsa && !st.esperandoCodigo && !val('#nbNombre')) return avisoSuave('Escribe tu nombre.');
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) return avisoSuave('Escribe un correo válido.');
           st.correo = c; st.nombre = val('#nbNombre') || st.nombre; st.ocupado = true; aviso('Enviando el código…');
           const { error } = await sb.auth.signInWithOtp({ email: c, options: { shouldCreateUser: reg } });
           st.ocupado = false;
@@ -425,25 +487,25 @@
           st.ocupado = false;
           if (error || !data.session) return aviso('Código incorrecto o vencido. Pide otro.');
           st.sesion = data.session; st.esperandoCodigo = false; st.msg = '';
-          let N = null; try { N = await leerNube(); } catch (e) {}
-          await revisarAdmin(); cargarMisReportes().catch(() => {});
-          recordarCuenta(data.session, { nombre: st.nombre, admin: st.admin });
-          app().entrarNube(st.correo, st.nombre, N);
-          await revisarPro(); await subir(); return pintar();
+          if (!st.conectando) { st.paso = 'clave'; return pintar(); }   // primera vez: crea su contraseña
+          return terminarEntrada();
+        }
+        if (k === 'crearclave') {
+          const a = document.querySelector('#nbC1')?.value || '', b = document.querySelector('#nbC2')?.value || '';
+          if (a.length < 6) return avisoSuave('La contraseña debe tener mínimo 6 caracteres.');
+          if (a !== b) return avisoSuave('Las contraseñas no coinciden.');
+          st.ocupado = true; aviso('Guardando…');
+          const { error } = await sb.auth.updateUser({ password: a });
+          st.ocupado = false;
+          if (error) return aviso('No se pudo guardar la contraseña: ' + error.message);
+          st.paso = ''; st.recuperar = false; return terminarEntrada();
         }
         if (k === 'otro') { st.esperandoCodigo = false; st.msg = ''; return pintar(); }
       } catch (e) { st.ocupado = false; aviso('Sin conexión. Intenta de nuevo.'); }
     },
     // Cerrar sesión: guarda en la nube y deja este teléfono limpio para otra persona
-    async salir() {
-      clearTimeout(tSubir);
-      try { await subir(); } catch (e) {}
-      const yo = st.sesion && st.sesion.user.email;
-      try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
-      if (yo) guardarLista(guardadas().filter(c => c.email !== yo));
-      st.sesion = null; st.admin = false; st.adm = null; st.correo = ''; st.nombre = ''; st.msg = '';
-      app().salirLocal();
-    }
+    // Cerrar sesión: guarda en la nube y deja la cuenta guardada (bloqueada) para volver con contraseña o Face ID
+    async salir() { st.modo = 'entrar'; st.porCodigo = false; return agregarCuenta(); }
   };
 
   window.vehixIniciarPago = async function (plan) {
