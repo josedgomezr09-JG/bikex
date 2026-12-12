@@ -1,0 +1,90 @@
+[
+ {
+  "modulo": "UI",
+  "id": "UI-01",
+  "desc": "Sin desbordamiento horizontal a 360 px en todas las pantallas y ventanas",
+  "estado": "PASA",
+  "detalle": "",
+  "ms": 1461
+ },
+ {
+  "modulo": "UI",
+  "id": "UI-02",
+  "desc": "Celular: botón de menú ☰ y sin barra fija; computador: pestañas arriba y sin botón de menú",
+  "estado": "PASA",
+  "detalle": "",
+  "ms": 637
+ },
+ {
+  "modulo": "UI",
+  "id": "UI-03",
+  "desc": "Rutas: cada pestaña abre su sección y una dirección inválida vuelve a Inicio",
+  "estado": "PASA",
+  "detalle": "",
+  "ms": 1029
+ },
+ {
+  "modulo": "UI",
+  "id": "UI-04",
+  "desc": "Botones y enlaces táctiles de al menos 44 px de alto (buena práctica móvil)",
+  "estado": "PASA",
+  "detalle": "",
+  "ms": 1044
+ },
+ {
+  "modulo": "UI",
+  "id": "UI-05",
+  "desc": "Recorrido completo sin errores de JavaScript ni de consola",
+  "estado": "PASA",
+  "detalle": "",
+  "ms": 1132
+ },
+ {
+  "modulo": "UI",
+  "id": "UI-MENU",
+  "desc": "En el teléfono las secciones están en un menú desplegable (☰) que se abre y se cierra",
+  "estado": "PASA",
+  "detalle": "",
+  "ms": 2064
+ },
+ {
+  "modulo": "UI",
+  "id": "CTA-01",
+  "desc": "Cuenta ordenada por secciones; Cerrar sesión y Eliminar cuenta juntas; borrar pide la contraseña",
+  "estado": "PASA",
+  "detalle": "",
+  "ms": 719
+ },
+ {
+  "modulo": "3D",
+  "id": "3D-01",
+  "desc": "Inicio muestra el vehículo en 3D (o la vista de respaldo) con salud, piezas y vista de foto, para los 5 tipos",
+  "estado": "PASA",
+  "detalle": "",
+  "ms": 5204
+ },
+ {
+  "modulo": "3D",
+  "id": "3D-02",
+  "desc": "Tocar una pieza abre sus repuestos con estado y Registrar cambio; al registrarla sale como recién cambiada",
+  "estado": "PASA",
+  "detalle": "",
+  "ms": 2706
+ },
+ {
+  "modulo": "3D",
+  "id": "3D-03",
+  "desc": "Sin WebGL la app no falla: muestra la vista de respaldo y las piezas siguen funcionando",
+  "estado": "PASA",
+  "detalle": "",
+  "ms": 670
+ },
+ {
+  "modulo": "3D",
+  "id": "3D-04",
+  "desc": "Cada tipo usa sus piezas: scooter con correa CVT y sin cadena; camión y camioneta con las de carro",
+  "estado": "PASA",
+  "detalle": "",
+  "ms": 2100
+ }
+]
