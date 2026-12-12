@@ -116,7 +116,22 @@ VehiX te avisa cuándo cambiar el aceite, las pastillas de freno, la cadena y ca
   - **Info y rendimiento de la app → Registros de fallos / diagnósticos**: cuando el usuario envía un reporte. Opcional.
   - **Identificadores de dispositivo**: código aleatorio del teléfono para estadísticas. Obligatorio.
   - Datos del vehículo, gastos y tanqueos: **Otro contenido generado por el usuario** → funcionalidad de la app.
-- **No** se recopila: ubicación, contactos, datos financieros de pago (los pagos no se hacen en esta versión), salud, mensajes.
+  - **Ubicación → Ubicación precisa** (y aproximada): funcionalidad de la app (medir recorridos y kilometraje). **Opcional** (solo si el usuario activa Recorridos). Se procesa en el teléfono; a la nube va solo el resumen (km, fecha). No se comparte.
+- **No** se recopila: contactos, datos financieros de pago (los pagos no se hacen en esta versión), salud, mensajes.
+
+### 5b. Permisos de ubicación en segundo plano (versión 3.1 en adelante)
+Google revisa con cuidado las apps que usan la ubicación con la app cerrada. En **Política → Contenido de la app → Permisos de ubicación** responde:
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Qué función usa la ubicación en segundo plano? | **Recorridos automáticos:** VehiX detecta cuando el usuario va en su moto o carro, mide el recorrido con el GPS y suma los kilómetros al odómetro para avisarle a tiempo de los cambios de aceite y piezas. |
+| ¿Por qué necesita segundo plano? | El usuario va manejando: no puede tener la app abierta. El recorrido debe medirse con la pantalla apagada y la app cerrada. |
+| Aviso destacado | Antes de pedir el permiso, la app muestra la pantalla "Uso de tu ubicación" con el texto exigido por Google ("recopila datos de ubicación… incluso cuando la app está cerrada o no se está usando"). |
+| Video | Sube a YouTube (como **No listado**) un video de 30–60 s grabado en el teléfono: abrir VehiX → menú ☰ → Recorridos → Activar → pantalla "Uso de tu ubicación" → Aceptar → permisos (elegir "Permitir todo el tiempo") → salir a manejar unos minutos → la notificación "Registrando recorrido" → al llegar, la notificación "Recorrido registrado" y el odómetro actualizado en la app. Pega el enlace. |
+
+Además, en **Contenido de la app → Servicios en primer plano** declara: tipo **Ubicación**, función "medir el recorrido del vehículo mientras el usuario maneja", y el mismo video.
+
+Si Google rechaza la ubicación en segundo plano, la app sigue funcionando: se puede publicar sin ese permiso y el usuario inicia el recorrido a mano.
 
 ## 6. Acceso para los revisores de Google **(tú, en Supabase)**
 Google necesita entrar a la app. Como VehiX usa código por correo, crea una cuenta de revisión con contraseña:

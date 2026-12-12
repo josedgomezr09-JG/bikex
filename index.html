@@ -43,6 +43,13 @@ nav.tabs a.on,.bnav a.on{color:var(--ink)}nav.tabs a.on{background:var(--pan2)}
  .menuCaja .badge{position:static;margin-left:auto}
  @keyframes entra{from{transform:translateX(-100%)}to{transform:none}}@keyframes aparece{from{opacity:0}to{opacity:1}}
 
+.recHero{display:grid;gap:10px;justify-items:start;margin-top:12px;background:linear-gradient(135deg,rgba(23,105,255,.18),transparent 70%)}
+.recIco{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:rgba(23,105,255,.2)}.recIco .i{width:26px;height:26px}
+.perms{list-style:none;margin:0;padding:0;display:grid;gap:10px}.perm{display:flex;gap:10px;align-items:flex-start}.perm>span{width:24px;height:24px;flex:none;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);font-size:13px;font-weight:800}.perm.ok>span{background:var(--ok);border-color:var(--ok);color:#04170b}
+.recVivo{display:grid;gap:4px;justify-items:center;padding:14px 0}.recVivo #recVivo{font:800 40px/1 system-ui,sans-serif}
+.recLista{display:grid;gap:8px;margin-top:10px}.recItem{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card,rgba(255,255,255,.03));color:inherit;font:inherit}
+.recKm{display:grid;justify-items:center;min-width:58px}.recKm b{font-size:20px}.recKm span{font-size:11px;color:var(--mut)}
+.recMapa{height:260px;border-radius:14px;overflow:hidden;display:grid;place-items:center;background:#0b111c}.recMapa.leaflet-container{display:block}
 .secCta{display:flex;align-items:center;gap:10px;margin:34px 0 12px;font-size:20px}.secCta span{font-size:22px}
 .admChips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin:0 -2px;scrollbar-width:thin}.admChips button{flex:none;white-space:nowrap;min-height:44px;position:relative}.admChips .badge{position:static;margin-left:6px}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -142,6 +149,7 @@ textarea{min-height:110px;font:13px "JetBrains Mono",monospace}
  <symbol id="ic-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
  <symbol id="ic-moto" viewBox="0 0 24 24"><circle cx="5" cy="16" r="3.5"/><circle cx="19" cy="16" r="3.5"/><path d="M5 16l4-6h5l3 6M9 10l-1-3H6M14 10l2-3h3"/></symbol>
  <symbol id="ic-car" viewBox="0 0 24 24"><path d="M3 16v-3l2.2-5.2A2 2 0 0 1 7 6.6h10a2 2 0 0 1 1.8 1.2L21 13v3"/><path d="M3 13h18M5 16v2.5M19 16v2.5"/><circle cx="7.5" cy="16" r="1.4"/><circle cx="16.5" cy="16" r="1.4"/></symbol>
+ <symbol id="ic-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></symbol>
  <symbol id="ic-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></symbol>
  <symbol id="ic-star" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></symbol>
  <symbol id="ic-fuel" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M4 10h11"/><path d="M15 8l3 3v7a1.5 1.5 0 0 0 3 0V9l-3-3"/></symbol>
@@ -225,7 +233,7 @@ const PRESETS_CARRO=[
 ];
 const TIPO={moto:{n:'Moto',mi:'Mi moto',ic:'moto',em:'🏍️'},carro:{n:'Carro',mi:'Mi carro',ic:'car',em:'🚗'}};
 const tipoDe=f=>TIPO[f&&f.tipo]||TIPO.moto;
-const TABS=[['inicio','Inicio','home'],['alertas','Alertas','bell'],['tanqueos','Tanqueos','fuel'],['piezas','Piezas','wrench'],['lujos','Lujos','star'],['lavadas','Lavadas','drop'],['historial','Historial','list'],['moto','Vehículos','car']];
+const TABS=[['inicio','Inicio','home'],['alertas','Alertas','bell'],['tanqueos','Tanqueos','fuel'],['piezas','Piezas','wrench'],['lujos','Lujos','star'],['lavadas','Lavadas','drop'],['historial','Historial','list'],['recorridos','Recorridos','route'],['moto','Vehículos','car']];
 
 const vacio=()=>({v:3,ts:0,cuenta:null,moto:null,items:[],hist:[],tanq:[],lujos:[],lavadas:[]});
 // Varios vehículos: S.vehs guarda todos; S.moto/items/hist/tanq/lujos apuntan al vehículo activo (S.act).
@@ -243,7 +251,7 @@ const datos=()=>{sync();return {v:3,ts:S.ts,cuenta:S.cuenta,vehs:S.vehs,act:S.ac
 function nuevoVeh(f,presets){f.kmFecha=f.km==null?'':hoy();const v={id:uid(),ficha:f,items:[],hist:[],tanq:[],lujos:[],lavadas:[]};S.vehs.push(v);S.act=v.id;enlazar();if(presets)cargarPresets(f.km,f.tipo);return v}
 function alertasDe(v){sync();const a0=S.act;S.act=v.id;enlazar();const A=alertas();S.act=a0;enlazar();return A}
 let menuAb=false;
-const VERSION='3.2';
+const VERSION='3.3';
 window.__vehixErrores=[];window.addEventListener('error',e=>{try{window.__vehixErrores.push((e.message||'')+' @'+String(e.filename||'').split('/').pop()+':'+e.lineno);window.__vehixErrores=window.__vehixErrores.slice(-5)}catch(x){}});window.addEventListener('unhandledrejection',e=>{try{window.__vehixErrores.push('promesa: '+String(e.reason&&e.reason.message||e.reason).slice(0,200));window.__vehixErrores=window.__vehixErrores.slice(-5)}catch(x){}});
 let S=vacio(),ref=null,modo='local',sesion=false,modal=null,filtro='Todos',msgs={},cargado=false;
 let writing=false,dirty=false,wT=null,remoto=null;
@@ -270,7 +278,7 @@ async function flush(){
  writing=false;
  if(dirty){dirty=false;flush()}
 }
-function save(){if(S.moto&&S.moto.km!=null)S.items.forEach(i=>{if(i.ultKm==null)i.ultKm=S.moto.km});S.ts=Date.now();lsSet('motoApp2',datos());clearTimeout(wT);wT=setTimeout(flush,500);render();try{programarNativo()}catch(e){}try{window.dispatchEvent(new Event('vehix:guardado'))}catch(e){}}
+function save(){if(S.moto&&S.moto.km!=null)S.items.forEach(i=>{if(i.ultKm==null)i.ultKm=S.moto.km});S.ts=Date.now();lsSet('motoApp2',datos());clearTimeout(wT);wT=setTimeout(flush,500);render();try{programarNativo()}catch(e){}try{recSync()}catch(e){}try{window.dispatchEvent(new Event('vehix:guardado'))}catch(e){}}
 function aviso(t){msgs.global=t;render()}
 
 async function hashPw(pw,salt){
@@ -299,7 +307,7 @@ async function iniciar(){
  normalizar();
  try{sesion=localStorage.getItem('motoSes')===(S.cuenta&&S.cuenta.usuario)}catch(e){}
  await bioCheck();
- cargado=true;render();
+ cargado=true;render();setTimeout(()=>{if(sesion&&S.moto)traerRecorridos()},400);
 }
 
 // ---------- cálculos ----------
@@ -594,7 +602,7 @@ function vPro(){
 
 // ---------- vistas de acceso ----------
 function vAuth(){
- if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v3.2 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
+ if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v3.3 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
  const reg=!S.cuenta;
  return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">
  <h1>${reg?'Crea tu cuenta':'Iniciar sesión'}</h1>
@@ -614,7 +622,7 @@ function vAuth(){
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Entrar</button>
    <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
- <p class="note">VehiX v3.2 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ <p class="note">VehiX v3.3 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
  </div></main>${modal?modal.html:''}`;
 }
 function camposMoto(m){
@@ -777,7 +785,7 @@ ${vehixNube.cuentasHTML()}`:''}
    :`<label>Para confirmar que eres tú, escribe tu contraseña<input id="cfClave" type="password" autocomplete="current-password"></label>
      <div class="acts"><button class="ghost red" data-act="borrarcuenta2">Verificar y eliminar para siempre</button><button class="ghost" data-act="borrarcuenta0">Cancelar</button></div>`}
   <div class="msg" role="status">${esc(msgs.borrarMsg||'')}</div></div>
-  <p class="sm mut" style="margin:0">VehiX v3.2 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></p></div>`;
+  <p class="sm mut" style="margin:0">VehiX v3.3 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></p></div>`;
 }
 
 function render(){
@@ -797,7 +805,7 @@ function render(){
  const L=S.items.map(it=>({it,...calc(it)})).sort((a,b)=>b.p-a.p);
  const A=alertas(),nA=A.filter(a=>a.st!=='info').length;
  const navA=(cls)=>TABS.map(([k,n,i])=>`<a href="#${k}" class="${tab===k?'on':''}" aria-label="${n}" ${tab===k?'aria-current="page"':''}>${ic(i)}<span>${n}</span>${k==='alertas'&&(nA||oa)?`<span class="badge">${nA||'!'}</span>`:''}</a>`).join('');
- const body={admin:()=>vehixNube.adminHTML(),pro:vPro,lujos:vLujos,lavadas:vLavadas,tanqueos:vTanq,inicio:()=>vInicio(L,A),alertas:()=>vAlertas(A),piezas:()=>vPiezas(L),historial:vHist,moto:vMoto,cuenta:vCuenta}[tab]();
+ const body={admin:()=>vehixNube.adminHTML(),pro:vPro,lujos:vLujos,lavadas:vLavadas,tanqueos:vTanq,inicio:()=>vInicio(L,A),alertas:()=>vAlertas(A),piezas:()=>vPiezas(L),historial:vHist,recorridos:vRecorridos,moto:vMoto,cuenta:vCuenta}[tab]();
  $('#app').innerHTML=`<header class="top"><div class="topin"><button class="ghost menuBtn" data-act="menu" aria-label="Abrir menú" aria-expanded="${menuAb}" aria-controls="menuSec" style="position:relative">☰${nA||oa?`<span class="badge" style="position:absolute;top:2px;right:0">${nA||'!'}</span>`:''}</button><a class="brand" href="#inicio" aria-label="VehiX, ir al inicio" style="color:inherit;text-decoration:none"><img src="logo-64.png" alt="" width="34" height="34"><span>Vehi<span class="x">X</span></span></a>
  <button class="vsel" data-act="vehs" aria-label="Cambiar de vehículo">${ic(tipoDe(S.moto).ic)}<span>${esc(S.moto.modelo||tipoDe(S.moto).n)}</span>▾</button>
  <nav class="tabs" aria-label="Secciones">${navA()}</nav>
@@ -805,6 +813,174 @@ function render(){
  <main class="wrap">${msgs.global?`<div class="al warn"><span>${ic('alert')}</span><div class="s">${esc(msgs.global)}</div><button class="ghost" data-act="cerrarAviso">OK</button></div>`:''}${body}</main>
  ${menuAb?`<div class="menuFondo" data-act="menu" aria-hidden="true"></div><nav class="menuCaja" id="menuSec" aria-label="Menú de secciones"><div class="between" style="margin-bottom:10px"><span class="brand"><img src="logo-64.png" alt="" width="34" height="34"><span>Vehi<span class="x">X</span></span></span><button class="ghost" data-act="menu" aria-label="Cerrar menú" style="width:44px;height:44px;padding:0">✕</button></div>${navA()}<a href="#cuenta" class="${tab==='cuenta'?'on':''}"><span aria-hidden="true" style="width:22px;text-align:center">👤</span><span>Cuenta</span></a><a href="#cuenta" data-act="reportar"><span aria-hidden="true" style="width:22px;text-align:center">🐞</span><span>Reportar un problema</span></a></nav>`:''}${modal?modal.html:''}`;
  const hd=$('header.top');if(hd)document.documentElement.style.setProperty('--hdr',hd.offsetHeight+'px');
+ if($('#recMapa'))montarMapa();
+}
+
+// ---------- recorridos con GPS: km automáticos ----------
+// Android (app de Play): VehiXNative detecta solo cuando vas en un vehículo y mide el recorrido con el GPS.
+// iPhone / navegador: recorrido manual mientras la app está abierta (Safari no da la ubicación con la pantalla apagada).
+const RECN=()=>window.VehiXNative&&typeof VehiXNative.recEstado==='function'?VehiXNative:null;
+const recCfg=()=>{S.cuenta.rec=S.cuenta.rec||{};return S.cuenta.rec};
+const vehRec=()=>S.vehs.find(v=>v.id===recCfg().veh)||vAct();
+const recsDe=v=>{v.recs=Array.isArray(v.recs)?v.recs:[];return v.recs};
+const calDe=f=>{f.cal=f.cal||{f:1,base:f.km??0,gps:0};return f.cal};
+function recEstado(){const n=RECN();if(!n)return null;try{return JSON.parse(n.recEstado())}catch(e){return null}}
+// rutas: solo en este teléfono (IndexedDB), no en la nube
+let recDB=null;
+function rutaDB(){if(recDB)return Promise.resolve(recDB);return new Promise((ok,no)=>{const r=indexedDB.open('vehix-rutas',1);r.onupgradeneeded=()=>r.result.createObjectStore('r');r.onsuccess=()=>ok(recDB=r.result);r.onerror=()=>no(r.error)})}
+async function rutaOp(m,fn){const d=await rutaDB();return new Promise((ok,no)=>{const t=d.transaction('r',m),q=fn(t.objectStore('r'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})}
+const rutaPut=(id,r)=>rutaOp('readwrite',s=>s.put(r,id)).catch(()=>{});
+const rutaGet=id=>rutaOp('readonly',s=>s.get(id)).catch(()=>null);
+const rutaDel=id=>rutaOp('readwrite',s=>s.delete(id)).catch(()=>{});
+// suma un recorrido al odómetro del vehículo (con el factor de calibración del tablero)
+function sumarRecorrido(v,r){
+ const L=recsDe(v);if(L.some(x=>x.id===r.id))return 0;
+ const f=v.ficha,cal=calDe(f),km=Math.max(0,+r.km||0),aj=Math.round(km*cal.f*10)/10;
+ L.unshift({id:r.id,ini:r.ini,fin:r.fin,km,aj,vmax:r.vmax||0,vprom:r.vprom||0,min:r.min||0,auto:!r.manual});
+ if(L.length>300)L.length=300;
+ f.km=Math.round(((+f.km||0)+aj)*10)/10;f.kmFecha=hoy();cal.gps=Math.round((cal.gps+km)*10)/10;
+ if(r.ruta&&r.ruta.length)rutaPut(r.id,r.ruta);
+ return aj;
+}
+function traerRecorridos(){
+ const n=RECN();if(!n||!S.moto)return;
+ let p=[];try{p=JSON.parse(n.recPendientes()||'[]')}catch(e){}
+ if(!p.length)return;
+ sync();const v=vehRec();let km=0;
+ p.forEach(r=>km+=sumarRecorrido(v,r));
+ enlazar();
+ try{n.recConfirmar(JSON.stringify(p.map(r=>r.id)))}catch(e){}
+ if(km>0)msgs.global=`Se ${p.length>1?'sumaron':'sumó'} ${String(km).replace('.',',')} km de ${p.length} recorrido${p.length>1?'s':''} a ${v.ficha.modelo||tipoDe(v.ficha).mi}. Odómetro: ${nK(Math.round(v.ficha.km))} km.`;
+ save();
+}
+// le cuenta a Android a qué vehículo van los km y su odómetro, para mostrarlo en la notificación
+function recSync(){
+ const n=RECN();if(!n||!S.moto)return;const v=vehRec();if(!v)return;
+ try{n.recConfig(JSON.stringify({veh:v.id,nombre:v.ficha.modelo||tipoDe(v.ficha).mi,odo:+v.ficha.km||0,factor:calDe(v.ficha).f,minKm:.3}))}catch(e){}
+}
+// al escribir el odómetro del tablero, se ajusta cuánto mide de más o de menos el GPS
+function calibrar(f,km){
+ const c=calDe(f);
+ if(c.gps>=40){const fac=(km-c.base)/c.gps;if(fac>.85&&fac<1.2)c.f=Math.round((c.f*.4+fac*.6)*1000)/1000}
+ c.base=km;c.gps=0;
+}
+// ---- recorrido manual (iPhone / navegador): GPS mientras la app está abierta
+let recWeb=null;
+function recWebIniciar(){
+ if(!navigator.geolocation)return aviso('Este teléfono no permite usar la ubicación aquí.');
+ const r={id:'r'+Date.now(),t0:Date.now(),m:0,vmax:0,mov:0,ult:null,ruta:[],tPrev:Date.now(),lock:null};
+ r.w=navigator.geolocation.watchPosition(p=>{
+  const c=p.coords,t=p.timestamp||Date.now();if(c.accuracy>25)return;
+  const pt=[Math.round(c.latitude*1e5)/1e5,Math.round(c.longitude*1e5)/1e5];
+  if(!r.ult){r.ult={pt,t};r.ruta.push(pt);return}
+  const d=distM(r.ult.pt,pt),dt=Math.max(.5,(t-r.ult.t)/1000),vel=c.speed!=null?c.speed:d/dt;
+  if(d/dt>70)return;
+  if(!(vel<1.2&&d<Math.max(8,c.accuracy))){r.m+=d;r.ult={pt,t};if(vel>2)r.mov+=Math.min(15000,t-r.tPrev);if(vel<70&&vel>r.vmax)r.vmax=vel;const u=r.ruta[r.ruta.length-1];if(!u||distM(u,pt)>25)r.ruta.push(pt)}
+  r.tPrev=t;const el=$('#recVivo');if(el)el.textContent=fmtKm(r.m/1000)+' km';
+ },e=>{if(e.code===1){recWebParar(false);aviso('VehiX no tiene permiso de ubicación. Actívalo en los ajustes del navegador.')}else{const el=$('#recVivo');if(el&&!recWeb.m)el.textContent='Buscando señal GPS…'}},{enableHighAccuracy:true,maximumAge:1000}); // sin señal un rato (túnel, arranque en frío) no corta el recorrido
+ try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>r.lock=l).catch(()=>{})}catch(e){}
+ recWeb=r;render();
+}
+function recWebParar(guardar){
+ const r=recWeb;if(!r)return;recWeb=null;navigator.geolocation.clearWatch(r.w);try{r.lock&&r.lock.release()}catch(e){}
+ const km=Math.round(r.m/10)/100;
+ if(guardar&&km>=.3){const f=new Date(r.t0).toISOString(),h=Math.max(r.mov,60000)/36e5;sync();const v=vAct();
+  const aj=sumarRecorrido(v,{id:r.id,ini:f,fin:new Date().toISOString(),km,vmax:Math.round(r.vmax*3.6),vprom:Math.round(km/h),min:Math.round((Date.now()-r.t0)/6e4),manual:true,ruta:r.ruta});
+  enlazar();msgs.global=`Recorrido guardado: ${fmtKm(aj)} km. Odómetro: ${nK(Math.round(S.moto.km))} km.`;return save()}
+ if(guardar)msgs.global='Recorrido muy corto (menos de 300 m): no se sumó.';
+ render();
+}
+function distM(a,b){const R=6371e3,r=Math.PI/180,dLa=(b[0]-a[0])*r,dLo=(b[1]-a[1])*r,x=Math.sin(dLa/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+const fmtKm=k=>(Math.round(k*10)/10).toLocaleString('es-CO',{minimumFractionDigits:1,maximumFractionDigits:1});
+const fmtHora=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleString('es-CO',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})};
+// ---- pantalla
+function permItem(ok,t,d){return `<li class="perm ${ok?'ok':''}"><span aria-hidden="true">${ok?'✓':'○'}</span><div><b>${t}</b><div class="sm mut">${d}</div></div></li>`}
+function vRecorridos(){
+ const n=RECN(),e=recEstado(),cfg=recCfg(),v=vehRec(),todos=S.vehs.flatMap(x=>recsDe(x).map(r=>({...r,veh:x}))).sort((a,b)=>String(b.ini).localeCompare(String(a.ini)));
+ const mes=new Date().toISOString().slice(0,7),kmMes=todos.filter(r=>String(r.ini).slice(0,7)===mes).reduce((s,r)=>s+r.aj,0);
+ const cal=v?calDe(v.ficha):{f:1},dif=Math.round((cal.f-1)*1000)/10;
+ let top='';
+ if(n&&e){
+  const p=e.permisos||{},listo=p.ubicacion&&p.siempre&&p.actividad;
+  if(!cfg.activo)top=`<section class="card recHero"><div class="recIco">${ic('route')}</div><h2 style="margin:0">Kilometraje automático</h2>
+   <p class="mut" style="margin:0">VehiX detecta cuando vas en tu vehículo, mide el recorrido con el GPS y lo suma solo al odómetro. No tienes que abrir la app.</p>
+   <button class="pri" data-act="recAviso">Activar recorridos automáticos</button></section>`;
+  else if(!listo)top=`<section class="card"><h2 style="margin:0 0 6px">Faltan permisos</h2><p class="sm mut" style="margin:0 0 10px">Para detectar tus recorridos con la app cerrada, Android necesita estos permisos:</p>
+   <ul class="perms">${permItem(p.ubicacion,'Ubicación precisa','Para medir los kilómetros con el GPS.')}${permItem(p.actividad,'Actividad física','Para saber cuándo empiezas a moverte en un vehículo.')}${permItem(p.siempre,'Ubicación "Permitir todo el tiempo"','Para registrar el recorrido aunque la app esté cerrada.')}${permItem(p.notificaciones,'Notificaciones','Para avisarte cuando se registra un recorrido.')}</ul>
+   ${p.ubicacion&&p.actividad&&!p.siempre?`<p class="sm" style="margin:8px 0">En la pantalla que se abre, toca <b>Ubicación</b> y elige <b>Permitir todo el tiempo</b>.</p>`:''}
+   <div class="acts"><button class="pri" data-act="recPermiso">Dar permiso</button><button class="ghost" data-act="recAjustes">Abrir ajustes</button><button class="ghost" data-act="recOff">Desactivar</button></div></section>`;
+  else top=`<section class="card"><div class="between"><h2 style="margin:0">Kilometraje automático</h2><span class="tag ok">Activo</span></div>
+   ${e.grabando?`<div class="al ok" style="margin:10px 0 0"><span>📍</span><div class="s"><b>Registrando un recorrido ahora.</b> Termina solo cuando te detienes unos minutos.</div></div>`:''}
+   <label style="margin-top:10px">Los km se suman a<select id="recVeh">${S.vehs.map(x=>`<option value="${esc(x.id)}"${x.id===(v&&v.id)?' selected':''}>${esc(x.ficha.modelo||tipoDe(x.ficha).mi)}${x.ficha.placa?' · '+esc(x.ficha.placa):''}</option>`).join('')}</select></label>
+   <p class="sm mut" style="margin:6px 0 0">Si usas otro vehículo, cámbialo aquí antes de salir, o mueve el recorrido después.</p>
+   <div class="acts">${e.grabando?'<button class="pri" data-act="recTerminar">Terminar recorrido</button>':'<button class="ghost" data-act="recIniciar">Iniciar uno ahora</button>'}<button class="ghost" data-act="recOff">Desactivar</button></div></section>`;
+ }else top=`<section class="card"><h2 style="margin:0 0 6px">Recorrido con GPS</h2>
+   ${recWeb?`<div class="recVivo"><span id="recVivo">${fmtKm(recWeb.m/1000)} km</span><span class="sm mut">Deja VehiX abierta con la pantalla encendida</span></div><div class="acts"><button class="pri" data-act="recWebFin">Terminar y sumar</button><button class="ghost" data-act="recWebCancelar">Cancelar</button></div>`
+   :`<p class="sm mut" style="margin:0 0 10px">En iPhone y en el navegador el GPS solo funciona con VehiX abierta y la pantalla encendida. La detección automática (con la app cerrada) está en la app de Android.</p><button class="pri" data-act="recWebIni">📍 Iniciar recorrido</button>`}</section>`;
+ const lista=todos.slice(0,60).map(r=>`<button class="recItem" data-act="recVer:${esc(r.veh.id)}|${esc(r.id)}"><div class="recKm"><b>${fmtKm(r.aj)}</b><span>km</span></div><div style="min-width:0;flex:1;text-align:left"><div><b>${esc(fmtHora(r.ini))}</b></div><div class="sm mut">${r.min?r.min+' min · ':''}${r.vprom?r.vprom+' km/h prom. · ':''}${esc(r.veh.ficha.modelo||tipoDe(r.veh.ficha).mi)}${r.auto?'':' · manual'}</div></div><span aria-hidden="true">›</span></button>`).join('');
+ return `<h1>Recorridos</h1>${top}
+ <div class="sum" style="margin-top:12px"><div class="pill"><b>${fmtKm(kmMes)}</b><span>km este mes</span></div><div class="pill"><b>${todos.length}</b><span>recorridos</span></div>${v&&cal.gps!==undefined&&dif?`<div class="pill"><b>${dif>0?'+':''}${String(dif).replace('.',',')}%</b><span>ajuste al tablero</span></div>`:''}</div>
+ <p class="sm mut">El GPS puede medir un poco distinto al tablero. Cada vez que actualizas el odómetro a mano, VehiX ajusta la diferencia automáticamente.</p>
+ ${lista?`<div class="recLista">${lista}</div>`:`<div class="empty card">Todavía no hay recorridos.</div>`}`;
+}
+function recAvisoHTML(){
+ return `<div class="ov" role="dialog" aria-modal="true" aria-label="Uso de la ubicación"><div class="dlg"><h2 style="margin:0">📍 Uso de tu ubicación</h2>
+ <p style="margin:0"><b>VehiX recopila datos de ubicación para detectar tus recorridos, medir los kilómetros y actualizar el odómetro automáticamente, incluso cuando la app está cerrada o no se está usando.</b></p>
+ <ul class="sm" style="margin:0;padding-left:18px;display:grid;gap:4px"><li>Las rutas se guardan solo en este teléfono; a tu cuenta va únicamente el total de km.</li><li>No compartimos tu ubicación con nadie ni la usamos para publicidad.</li><li>Mientras se mide un recorrido verás una notificación, y puedes desactivarlo cuando quieras.</li></ul>
+ <div class="acts"><button class="pri" data-act="recAceptar">Aceptar y continuar</button><button class="ghost" data-act="cerrar">Ahora no</button></div></div></div>`;
+}
+function recVerHTML(vid,rid){
+ const v=S.vehs.find(x=>x.id===vid),r=v&&recsDe(v).find(x=>x.id===rid);if(!r)return '';
+ return `<div class="ov" role="dialog" aria-modal="true" aria-label="Recorrido"><div class="dlg"><div class="between"><h2 style="margin:0">${fmtKm(r.aj)} km</h2><span class="sm mut">${esc(fmtHora(r.ini))}</span></div>
+ <div class="recMapa" id="recMapa" data-r="${esc(rid)}"><span class="sm mut">Cargando mapa…</span></div>
+ <div class="g2 sm"><div>Duración<br><b>${r.min||'—'} min</b></div><div>Velocidad<br><b>${r.vprom||'—'} prom. · ${r.vmax||'—'} máx. km/h</b></div></div>
+ ${S.vehs.length>1?`<label>Vehículo<select id="recMover" data-v="${esc(vid)}" data-r="${esc(rid)}">${S.vehs.map(x=>`<option value="${esc(x.id)}"${x.id===vid?' selected':''}>${esc(x.ficha.modelo||tipoDe(x.ficha).mi)}</option>`).join('')}</select></label>`:''}
+ <div class="acts"><button class="ghost" data-act="cerrar">Cerrar</button><button class="ghost red" data-act="recBorrar:${esc(vid)}|${esc(rid)}" style="margin-left:auto">${msgs.recBorrar?'¿Seguro? Se restan los km':'Borrar recorrido'}</button></div></div></div>`;
+}
+let leafletCarga=null;
+function cargarLeaflet(){
+ if(window.L&&L.map)return Promise.resolve();
+ return leafletCarga||(leafletCarga=new Promise((ok,no)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='lib/leaflet/leaflet.css';document.head.appendChild(c);const s=document.createElement('script');s.src='lib/leaflet/leaflet.js';s.onload=ok;s.onerror=()=>{leafletCarga=null;no()};document.head.appendChild(s)}));
+}
+async function montarMapa(){
+ const el=$('#recMapa');if(!el||el.dataset.listo)return;el.dataset.listo=1;
+ const ruta=await rutaGet(el.dataset.r);
+ if(!ruta||ruta.length<2){el.innerHTML='<span class="sm mut">La ruta de este recorrido no está en este teléfono.</span>';return}
+ try{await cargarLeaflet()}catch(e){el.innerHTML='<span class="sm mut">No se pudo cargar el mapa.</span>';return}
+ if(!el.isConnected)return;el.innerHTML='';
+ const m=L.map(el,{zoomControl:false,attributionControl:true});
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
+ const lin=L.polyline(ruta,{color:'#1769ff',weight:5,opacity:.9}).addTo(m);
+ L.circleMarker(ruta[0],{radius:7,color:'#fff',weight:2,fillColor:'#22c55e',fillOpacity:1}).addTo(m);
+ L.circleMarker(ruta[ruta.length-1],{radius:7,color:'#fff',weight:2,fillColor:'#ff3b3b',fillOpacity:1}).addTo(m);
+ m.fitBounds(lin.getBounds(),{padding:[24,24]});
+}
+async function recClick(k,id){
+ const n=RECN();
+ if(k==='recAviso')return abrir(recAvisoHTML(),'recAviso');
+ if(k==='recAceptar'){recCfg().activo=true;modal=null;save();if(n){n.recActivar(true);n.recPedirPermiso()}return render()}
+ if(k==='recPermiso'){if(n){const r=n.recPedirPermiso();if(r==='listo'){n.recActivar(true);render()}}return}
+ if(k==='recAjustes'){n&&n.abrirAjustes();return}
+ if(k==='recOff'){recCfg().activo=false;n&&n.recActivar(false);return save()}
+ if(k==='recIniciar'){if(n&&!n.recIniciar())aviso('Falta el permiso de ubicación.');setTimeout(render,600);return}
+ if(k==='recTerminar'){n&&n.recTerminar(true);setTimeout(()=>{traerRecorridos();render()},1500);return}
+ if(k==='recWebIni')return recWebIniciar();
+ if(k==='recWebFin')return recWebParar(true);
+ if(k==='recWebCancelar')return recWebParar(false);
+ if(k==='recVer'){const [v,r]=id.split('|');msgs.recBorrar=0;return abrir(recVerHTML(v,r),'recVer',id)}
+ if(k==='recBorrar'){
+  if(!msgs.recBorrar){msgs.recBorrar=1;const [v,r]=id.split('|');return abrir(recVerHTML(v,r),'recVer',id)}
+  const [vid,rid]=id.split('|');sync();const v=S.vehs.find(x=>x.id===vid);const r=v&&recsDe(v).find(x=>x.id===rid);
+  if(r){v.recs=v.recs.filter(x=>x.id!==rid);v.ficha.km=Math.max(0,Math.round(((+v.ficha.km||0)-r.aj)*10)/10);const c=calDe(v.ficha);c.gps=Math.max(0,c.gps-r.km);rutaDel(rid)}
+  msgs.recBorrar=0;modal=null;enlazar();return save();
+ }
+}
+function recMover(sel){
+ const de=sel.dataset.v,rid=sel.dataset.r,a=sel.value;if(de===a)return;
+ sync();const v1=S.vehs.find(x=>x.id===de),v2=S.vehs.find(x=>x.id===a),r=v1&&recsDe(v1).find(x=>x.id===rid);if(!r||!v2)return;
+ v1.recs=v1.recs.filter(x=>x.id!==rid);v1.ficha.km=Math.max(0,Math.round(((+v1.ficha.km||0)-r.aj)*10)/10);const c1=calDe(v1.ficha);c1.gps=Math.max(0,c1.gps-r.km);
+ const c2=calDe(v2.ficha),aj=Math.round(r.km*c2.f*10)/10;recsDe(v2).unshift({...r,aj});v2.ficha.km=Math.round(((+v2.ficha.km||0)+aj)*10)/10;c2.gps+=r.km;
+ enlazar();modal=null;msgs.global=`Recorrido movido a ${v2.ficha.modelo||tipoDe(v2.ficha).mi}.`;save();
 }
 
 // ---------- modales ----------
@@ -841,6 +1017,7 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b)return;
  const [k,...r]=b.dataset.act.split(':'),id=r.join(':');
  if(k==='tab'){location.hash=id;return}
+ if(/^rec[A-Z]/.test(k))return recClick(k,id);
  if(k==='f'){filtro=id;return render()}
  if(k==='add')return abrir(itemForm(),'item');
  if(k==='edit')return abrir(itemForm(byId(id)),'item',id);
@@ -963,7 +1140,9 @@ async function enviar(fm0){
  if(f==='fOdo'){
   if(!v('#odo')){msgs.odo='Escribe el kilometraje del odómetro.';return render()}
   const km=+v('#odo');
-  if(S.moto.km!=null&&km<S.moto.km){msgs.odo=`Es menor que ${nK(S.moto.km)} km. Si fue un error, corrígelo en Vehículos → Editar datos.`;return render()}
+  const cal=S.moto.cal,porGPS=cal&&cal.gps>0&&km>=cal.base;   // con km del GPS el tablero puede marcar un poco menos: se acepta como corrección
+  if(S.moto.km!=null&&km<S.moto.km&&!porGPS){msgs.odo=`Es menor que ${nK(S.moto.km)} km. Si fue un error, corrígelo en Vehículos → Editar datos.`;return render()}
+  if(cal)calibrar(S.moto,km);
   msgs.odo='';S.moto.km=km;S.moto.kmFecha=hoy();return save();
  }
  if(f==='fIt'){
@@ -1037,6 +1216,15 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();enviarSeguro(el.form);
 });
 document.addEventListener('submit',e=>{e.preventDefault();enviarSeguro(e.target)});
+document.addEventListener('change',e=>{
+ if(e.target.id==='recVeh'){recCfg().veh=e.target.value;return save()}
+ if(e.target.id==='recMover')return recMover(e.target);
+});
+['vehixvolver','vehixrecorrido','vehixperm'].forEach(ev=>window.addEventListener(ev,()=>{
+ if(!sesion||!S.moto)return;const n=RECN();
+ if(n&&recCfg().activo){const e=recEstado();if(e&&e.permisos&&e.permisos.ubicacion&&e.permisos.siempre&&e.permisos.actividad&&!e.activo)n.recActivar(true)}
+ traerRecorridos();if(location.hash==='#recorridos'&&!modal)render();
+}));
 
 // ---------- notificaciones (versión local) ----------
 // En la app de Android (APK) existe window.VehiXNative: avisos nativos, también con la app cerrada.

@@ -1350,7 +1350,7 @@ def _(b):
     check(pg.locator(".menuCaja").count() == 0 and pg.locator("header [data-act=menu]").is_visible(), "no hay botón de menú")
     check(not pg.locator(".bnav").is_visible(), "sigue la barra fija")
     pg.click("header [data-act=menu]"); pg.wait_for_selector(".menuCaja")
-    n = pg.locator(".menuCaja a").count(); check(n == 10, f"el menú tiene {n} enlaces (9 secciones + Reportar un problema)")
+    n = pg.locator(".menuCaja a").count(); check(n == 11, f"el menú tiene {n} enlaces (10 secciones + Reportar un problema)")
     check(pg.get_attribute("header [data-act=menu]", "aria-expanded") == "true", "aria-expanded")
     pg.click(".menuFondo", position={"x": 370, "y": 400}); pg.wait_for_selector(".menuCaja", state="detached")
     pg.click("header [data-act=menu]"); pg.keyboard.press("Escape"); pg.wait_for_selector(".menuCaja", state="detached")
@@ -1516,6 +1516,100 @@ def _(b):
     pg.wait_for_selector("#rNom, #lUsu", timeout=8000)
     check(pg.evaluate("localStorage.getItem('motoApp2')") in (None, "null") or not __import__("json").loads(pg.evaluate("localStorage.getItem('motoApp2')") or "{}").get("vehs"), "quedaron datos")
     sin_errores(pg); ctx.close()
+
+def veh(pg, tipo, color="rojo", km=10000):
+    pg.select_option("#mTipo", tipo); pg.fill("#mMar", "Marca"); pg.fill("#mMod", "Modelo"); pg.fill("#mCol", color)
+    pg.fill("#mPla", "XYZ45F"); pg.fill("#mKm", str(km)); pg.click("#fSetup button.pri"); pg.wait_for_selector("#app h1")
+
+
+MOCK_NATIVO = """
+window.__rec={perm:{ubicacion:false,siempre:false,actividad:false,notificaciones:false},activo:false,grabando:false,pend:[],conf:[],cfg:null,pedidos:0};
+window.VehiXNative={estado:()=>'granted',permitir:()=>'granted',notify(){},programar(){},compartirArchivo(){},
+ recEstado:()=>JSON.stringify({activo:__rec.activo,grabando:__rec.grabando,permisos:__rec.perm,android:35}),
+ recPedirPermiso(){__rec.pedidos++;const p=__rec.perm;if(!p.ubicacion){p.ubicacion=p.actividad=p.notificaciones=true;setTimeout(()=>dispatchEvent(new Event('vehixperm')),50);return 'pidiendo'}if(!p.siempre){p.siempre=true;setTimeout(()=>dispatchEvent(new Event('vehixvolver')),50);return 'ajustes'}return 'listo'},
+ abrirAjustes(){},recActivar(s){const p=__rec.perm;if(s&&!(p.ubicacion&&p.siempre&&p.actividad))return false;__rec.activo=s;return true},
+ recConfig(j){__rec.cfg=JSON.parse(j)},recPendientes:()=>JSON.stringify(__rec.pend),recConfirmar(j){const ids=JSON.parse(j);__rec.conf.push(...ids);__rec.pend=__rec.pend.filter(r=>!ids.includes(r.id))},
+ recIniciar(){__rec.grabando=true;return true},recTerminar(){__rec.grabando=false}};
+"""
+
+
+def odo(pg):
+    return pg.evaluate("JSON.parse(localStorage.getItem('motoApp2')).vehs.find(v=>v.id===JSON.parse(localStorage.getItem('motoApp2')).act).ficha.km")
+
+
+@caso("REC", "REC-01", "Android: activar recorridos automáticos pide permisos en orden con aviso claro y queda activo")
+def _(b):
+    ctx, pg = nueva(b); ctx.add_init_script(MOCK_NATIVO); registrar(pg); veh(pg, "moto")
+    ir(pg, "recorridos"); pg.click("[data-act='recAviso']")
+    t = pg.inner_text(".ov"); check("incluso cuando la app está cerrada" in t and "solo en este teléfono" in t, "el aviso de ubicación no es claro")
+    pg.click("[data-act='recAceptar']"); pg.wait_for_selector(".perms")
+    check(pg.evaluate("__rec.pedidos") == 1, "no pidió el primer permiso")
+    pg.wait_for_function("document.querySelectorAll('.perm.ok').length>=3")
+    check("Permitir todo el tiempo" in pg.inner_text("main"), "no explica 'Permitir todo el tiempo'")
+    pg.click("[data-act='recPermiso']")
+    pg.wait_for_selector("text=Activo"); check(pg.evaluate("__rec.activo"), "no quedó activo en Android")
+    cfg = pg.evaluate("__rec.cfg"); check(cfg and cfg["odo"] == 10000 and cfg["nombre"] == "Modelo", f"config a Android {cfg}")
+    pg.click("[data-act='recOff']"); check(not pg.evaluate("__rec.activo"), "no se desactivó")
+    sin_errores(pg); ctx.close()
+
+
+@caso("REC", "REC-02", "Android: un recorrido detectado se suma solo al odómetro, se lista, se ve en el mapa, se mueve de vehículo y se borra")
+def _(b):
+    ctx, pg = nueva(b); ctx.add_init_script(MOCK_NATIVO)
+    ctx.route("https://tile.openstreetmap.org/**", lambda r: r.abort())
+    registrar(pg); veh(pg, "moto")
+    ruta = [[11.5444 + i * 0.001, -72.9072 + i * 0.0005] for i in range(30)]
+    pg.evaluate("r=>{__rec.pend=[{id:'r1',ini:'2026-12-12T08:00:00-0500',fin:'2026-12-12T08:25:00-0500',km:12.4,vmax:58,vprom:31,min:25,manual:false,ruta:r}];dispatchEvent(new Event('vehixrecorrido'))}", ruta)
+    pg.wait_for_function("JSON.parse(localStorage.getItem('motoApp2')).vehs[0].ficha.km>10000")
+    check(abs(odo(pg) - 10012.4) < .01, f"odómetro {odo(pg)}"); check(pg.evaluate("__rec.conf") == ["r1"], "no confirmó a Android")
+    check("12,4 km" in pg.inner_text("main"), "no avisó los km sumados")
+    pg.evaluate("dispatchEvent(new Event('vehixvolver'))"); pg.wait_for_timeout(200)
+    check(abs(odo(pg) - 10012.4) < .01, "sumó dos veces el mismo recorrido")
+    ir(pg, "recorridos"); pg.wait_for_selector(".recItem"); pg.click(".recItem")
+    pg.wait_for_selector("#recMapa .leaflet-interactive", timeout=8000)
+    # segundo vehículo: mover el recorrido
+    pg.click("[data-act='cerrar']"); ir(pg, "moto"); pg.click("[data-act='addveh']")
+    pg.select_option("#fVeh #mTipo", "carro"); pg.fill("#fVeh #mMar", "Chevrolet"); pg.fill("#fVeh #mMod", "Onix"); pg.fill("#fVeh #mKm", "50000"); pg.click("#fVeh button.pri"); pg.wait_for_timeout(300)
+    ir(pg, "recorridos"); pg.click(".recItem"); pg.wait_for_selector("#recMover")
+    v2 = pg.evaluate("JSON.parse(localStorage.getItem('motoApp2')).act")
+    pg.select_option("#recMover", v2); pg.wait_for_timeout(300)
+    km = pg.evaluate("JSON.parse(localStorage.getItem('motoApp2')).vehs.map(v=>v.ficha.km)")
+    check(abs(km[0] - 10000) < .01 and abs(km[1] - 50012.4) < .01, f"no movió los km {km}")
+    pg.click(".recItem"); pg.click("[data-act^='recBorrar']"); pg.click("[data-act^='recBorrar']"); pg.wait_for_timeout(300)
+    km = pg.evaluate("JSON.parse(localStorage.getItem('motoApp2')).vehs.map(v=>v.ficha.km)")
+    check(abs(km[1] - 50000) < .01 and pg.locator(".recItem").count() == 0, f"no restó al borrar {km}")
+    sin_errores(pg); ctx.close()
+
+
+@caso("REC", "REC-03", "Calibración: al escribir el odómetro del tablero, VehiX ajusta la diferencia del GPS para los siguientes recorridos")
+def _(b):
+    ctx, pg = nueva(b); ctx.add_init_script(MOCK_NATIVO); registrar(pg); veh(pg, "moto")
+    pg.evaluate("__rec.pend=[{id:'a',ini:'2026-12-10T08:00:00-0500',km:30},{id:'b',ini:'2026-12-11T08:00:00-0500',km:30}];dispatchEvent(new Event('vehixrecorrido'))")
+    pg.wait_for_function("JSON.parse(localStorage.getItem('motoApp2')).vehs[0].ficha.km>=10060")
+    ir(pg, "inicio"); pg.fill("#fOdo input", "10057"); pg.click("#fOdo button"); pg.wait_for_timeout(300)   # el tablero marca menos: se acepta
+    check(odo(pg) == 10057, f"no aceptó la corrección: {odo(pg)}")
+    f = pg.evaluate("JSON.parse(localStorage.getItem('motoApp2')).vehs[0].ficha.cal.f"); check(.93 < f < .99, f"factor {f}")
+    pg.evaluate("__rec.pend=[{id:'c',ini:'2026-12-12T08:00:00-0500',km:10}];dispatchEvent(new Event('vehixrecorrido'))"); pg.wait_for_timeout(300)
+    check(abs(odo(pg) - (10057 + round(10 * f, 1))) < .05, f"no usó el factor: {odo(pg)}")
+    sin_errores(pg); ctx.close()
+
+
+@caso("REC", "REC-04", "iPhone/navegador: recorrido manual con el GPS mientras la app está abierta; filtra el temblor y suma al terminar")
+def _(b):
+    ctx, pg = nueva(b); ctx.grant_permissions(["geolocation"]); ctx.set_geolocation({"latitude": 11.5444, "longitude": -72.9072, "accuracy": 8})
+    registrar(pg); veh(pg, "moto"); ir(pg, "recorridos")
+    check("pantalla encendida" in pg.inner_text("main"), "no explica el límite en iPhone")
+    pg.click("[data-act='recWebIni']"); pg.wait_for_selector("#recVivo")
+    lat = 11.5444
+    for i in range(1, 60):   # unos 2 km hacia el norte, una lectura cada 0,6 s
+        lat += 0.0003; ctx.set_geolocation({"latitude": lat, "longitude": -72.9072, "accuracy": 8}); pg.wait_for_timeout(120)
+    for i in range(10):      # quieto en un semáforo con el GPS temblando 3 m
+        ctx.set_geolocation({"latitude": lat + (0.00003 if i % 2 else 0), "longitude": -72.9072, "accuracy": 8}); pg.wait_for_timeout(120)
+    vivo = pg.inner_text("#recVivo"); pg.click("[data-act='recWebFin']"); pg.wait_for_timeout(300)
+    d = odo(pg) - 10000
+    check(1.8 < d < 2.1, f"km medidos {d} (en vivo {vivo})")
+    sin_errores(pg); ctx.close()
+
 
 # =====================================================================
 def main():
