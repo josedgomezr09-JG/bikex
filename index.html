@@ -43,24 +43,6 @@ nav.tabs a.on,.bnav a.on{color:var(--ink)}nav.tabs a.on{background:var(--pan2)}
  .menuCaja .badge{position:static;margin-left:auto}
  @keyframes entra{from{transform:translateX(-100%)}to{transform:none}}@keyframes aparece{from{opacity:0}to{opacity:1}}
 
-.vehHero{margin-top:16px;padding:16px;background:radial-gradient(120% 90% at 70% 0%,rgba(23,105,255,.22),transparent 60%),linear-gradient(180deg,#0d1424,#090d16);border-color:rgba(77,163,255,.25);overflow:hidden}
-.v3dEsc{position:relative;height:min(62vw,320px);min-height:230px;margin:10px -16px 0;background:radial-gradient(70% 60% at 50% 70%,rgba(23,105,255,.16),transparent 70%)}
-.v3dCanvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;touch-action:pan-y;cursor:grab}
-.v3dCarga{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;color:var(--mut);font-size:14px;text-align:center;padding:0 20px}
-.spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--acc2);animation:gira 1s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
-.v3dEtiquetas{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.v3dTag{position:absolute;transform:translate(-50%,-150%);font:700 11px/1.2 system-ui,sans-serif;padding:4px 8px;border-radius:999px;white-space:nowrap;backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.4)}
-.v3dTag.bad{background:rgba(255,59,59,.88);color:#fff}.v3dTag.warn{background:rgba(245,179,1,.9);color:#1a1300}.v3dTag.ok{background:rgba(34,197,94,.88);color:#04170b}
-.v3dAyuda{text-align:center;margin:2px 0 10px}
-.zchips{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 2px;scrollbar-width:none}.zchips::-webkit-scrollbar{display:none}
-.zchip{flex:none;white-space:nowrap;min-height:44px;border-radius:999px;padding:0 14px;font-weight:600;font-size:14px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
-.zchip.bad{border-color:rgba(255,59,59,.6);background:rgba(255,59,59,.12)}.zchip.warn{border-color:rgba(245,179,1,.6);background:rgba(245,179,1,.12)}.zchip.ok{border-color:rgba(34,197,94,.45)}
-.seg{display:inline-flex;margin-top:8px;border:1px solid var(--line);border-radius:12px;overflow:hidden}.seg button{border:0;border-radius:0;min-height:44px;padding:0 12px;font-size:13px;background:transparent}.seg button[aria-selected=true]{background:#1257d6;color:#fff}
-.salud{position:relative;width:64px;height:64px;flex:none;display:grid;place-items:center}.salud svg{position:absolute;inset:0}.salud b{font:800 18px/1 system-ui,sans-serif;margin-top:-8px}.salud b small{font-size:10px}.salud span{position:absolute;bottom:11px;font-size:9px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
-.vehFoto{margin:10px 0 0;border-radius:16px;overflow:hidden;min-height:180px;display:grid;place-items:center;background:#0b111c}.vehFoto img{width:100%;max-height:340px;object-fit:cover;display:block}
-.fotoVacia{display:grid;justify-items:center;gap:6px;padding:28px;cursor:pointer;text-align:center}
-.hoja{display:grid;gap:12px;max-height:85vh;overflow:auto}.zitem{border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:6px}
-.zitem .bar i{display:block;height:100%}
 .secCta{display:flex;align-items:center;gap:10px;margin:34px 0 12px;font-size:20px}.secCta span{font-size:22px}
 .admChips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin:0 -2px;scrollbar-width:thin}.admChips button{flex:none;white-space:nowrap;min-height:44px;position:relative}.admChips .badge{position:static;margin-left:6px}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -169,7 +151,6 @@ textarea{min-height:110px;font:13px "JetBrains Mono",monospace}
 </svg>
 <div id="app"><main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128"><h1>VehiX</h1><p class="note" id="boot">Cargando tus datos…</p></div></main></div>
 <script src="config.js"></script>
-<script src="vehiculo3d.js" defer></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -215,7 +196,6 @@ const PRESETS=[
  ['Luces, pito y direccionales','Eléctrico',0,1,''],
  ['Mantenimiento general','General',5000,6,'Revisión completa en taller.']
 ];
-const PRESETS_SCOOTER=PRESETS.filter(p=>!/cadena|arrastre|corona|clutch/i.test(p[0])).concat([['Correa de transmisión (CVT)','Transmisión',12000,0,'Revisa grietas y desgaste en cada mantenimiento.'],['Rodillos del variador','Transmisión',10000,0,''],['Aceite de transmisión (caja final)','Transmisión',6000,0,'']]);
 const PRESETS_CARRO=[
  ['Aceite de motor','Motor',5000,6,'Mineral o semisintético ~5.000 km; sintético 7.500–10.000 km. Sigue el manual.'],
  ['Filtro de aceite','Motor',5000,6,'Se cambia con cada cambio de aceite.'],
@@ -243,8 +223,7 @@ const PRESETS_CARRO=[
  ['Plumillas limpiaparabrisas','General',0,12,''],
  ['Mantenimiento general','General',10000,12,'Revisión completa en taller.']
 ];
-const TIPO={moto:{n:'Moto',mi:'Mi moto',ic:'moto',em:'🏍️'},scooter:{n:'Scooter / motoneta',mi:'Mi scooter',ic:'moto',em:'🛵'},carro:{n:'Carro',mi:'Mi carro',ic:'car',em:'🚗'},camioneta:{n:'Camioneta (SUV o pick-up)',mi:'Mi camioneta',ic:'car',em:'🚙'},camion:{n:'Camión o furgón',mi:'Mi camión',ic:'car',em:'🚚'}};
-const cuatroR=t=>['carro','camioneta','camion'].includes(t); // vehículos de 4 ruedas usan la lista de piezas de carro
+const TIPO={moto:{n:'Moto',mi:'Mi moto',ic:'moto',em:'🏍️'},carro:{n:'Carro',mi:'Mi carro',ic:'car',em:'🚗'}};
 const tipoDe=f=>TIPO[f&&f.tipo]||TIPO.moto;
 const TABS=[['inicio','Inicio','home'],['alertas','Alertas','bell'],['tanqueos','Tanqueos','fuel'],['piezas','Piezas','wrench'],['lujos','Lujos','star'],['lavadas','Lavadas','drop'],['historial','Historial','list'],['moto','Vehículos','car']];
 
@@ -264,7 +243,7 @@ const datos=()=>{sync();return {v:3,ts:S.ts,cuenta:S.cuenta,vehs:S.vehs,act:S.ac
 function nuevoVeh(f,presets){f.kmFecha=f.km==null?'':hoy();const v={id:uid(),ficha:f,items:[],hist:[],tanq:[],lujos:[],lavadas:[]};S.vehs.push(v);S.act=v.id;enlazar();if(presets)cargarPresets(f.km,f.tipo);return v}
 function alertasDe(v){sync();const a0=S.act;S.act=v.id;enlazar();const A=alertas();S.act=a0;enlazar();return A}
 let menuAb=false;
-const VERSION='3.3';
+const VERSION='3.2';
 window.__vehixErrores=[];window.addEventListener('error',e=>{try{window.__vehixErrores.push((e.message||'')+' @'+String(e.filename||'').split('/').pop()+':'+e.lineno);window.__vehixErrores=window.__vehixErrores.slice(-5)}catch(x){}});window.addEventListener('unhandledrejection',e=>{try{window.__vehixErrores.push('promesa: '+String(e.reason&&e.reason.message||e.reason).slice(0,200));window.__vehixErrores=window.__vehixErrores.slice(-5)}catch(x){}});
 let S=vacio(),ref=null,modo='local',sesion=false,modal=null,filtro='Todos',msgs={},cargado=false;
 let writing=false,dirty=false,wT=null,remoto=null;
@@ -615,7 +594,7 @@ function vPro(){
 
 // ---------- vistas de acceso ----------
 function vAuth(){
- if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v3.3 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
+ if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v3.2 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
  const reg=!S.cuenta;
  return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">
  <h1>${reg?'Crea tu cuenta':'Iniciar sesión'}</h1>
@@ -635,7 +614,7 @@ function vAuth(){
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Entrar</button>
    <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
- <p class="note">VehiX v3.3 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ <p class="note">VehiX v3.2 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
  </div></main>${modal?modal.html:''}`;
 }
 function camposMoto(m){
@@ -682,71 +661,12 @@ function card({it,p,restK,restD,st}){
 function alHtml(a){
  return `<div class="al ${a.st}"><span style="color:${a.st==='bad'?'var(--bad)':a.st==='warn'?'var(--warn)':'var(--mut)'}">${ic(a.icon)}</span><div><div class="t">${esc(a.t)}</div><div class="s">${esc(a.s)}</div></div><button data-act="${esc(a.act)}">${a.btn}</button></div>`;
 }
-// ---------- vehículo en 3D: cada pieza se ubica en una zona del modelo ----------
-const calcAll=()=>S.items.map(it=>({it,...calc(it)})).sort((a,b)=>b.p-a.p);
-const ZONAS=[['llantaDel',/llanta.*del|presi[oó]n de llantas|rotaci[oó]n|alineaci|llantas \(|llantas$/i,'Llanta delantera','🛞'],['llantaTras',/llanta.*tras/i,'Llanta trasera','🛞'],
- ['rodDel',/rodamientos? .*del|rodamientos de ruedas/i,'Rodamientos delanteros','⚙️'],['rodTras',/rodamientos? .*tras/i,'Rodamientos traseros','⚙️'],
- ['frenoDel',/freno.*del|pastillas de freno del|l[ií]quido de frenos/i,'Freno delantero','🛑'],['frenoTras',/freno.*tras|bandas|frenos traseros/i,'Freno trasero','🛑'],
- ['cadena',/cadena|arrastre|corona|correa de transm|cvt|rodillos|variador|caja|embrague|transmisi/i,'Transmisión','⛓️'],['clutch',/clutch|guaya/i,'Clutch','✋'],
- ['direccion',/direcci[oó]n/i,'Dirección','🧭'],['suspension',/barras|suspensi|amortigua/i,'Suspensión','🔩'],
- ['filtroAire',/filtro de aire(?! de cabina)/i,'Filtro de aire','🌬️'],['bateria',/bater[ií]a/i,'Batería','🔋'],['luces',/luces|pito|direccionales/i,'Luces','💡'],
- ['cabina',/cabina|aire acondicionado|plumillas|parabrisas/i,'Cabina','🪟'],
- ['motor',/aceite de motor|filtro de aceite|buj[ií]a|v[aá]lvulas|carburador|inyector|refrigerante|correa|filtro de combustible|motor/i,'Motor','🛠️']];
-const zonaDe=n=>{const z=ZONAS.find(([,re])=>re.test(n||''));return z?z[0]:'carroceria'};
-const infoZona=k=>{const z=ZONAS.find(x=>x[0]===k);return z?{n:z[2],ic:z[3]}:{n:'General',ic:'🧰'}};
-const COLORES={rojo:0xd7262e,roja:0xd7262e,azul:0x1769ff,negro:0x23262d,negra:0x23262d,blanco:0xe9edf2,blanca:0xe9edf2,gris:0x7c8594,plata:0xc0c7d0,plateado:0xc0c7d0,plateada:0xc0c7d0,verde:0x1f9d55,amarillo:0xf2c230,amarilla:0xf2c230,naranja:0xff7a1a,morado:0x7b3fe4,morada:0x7b3fe4,vinotinto:0x7a1328,beige:0xd8c7a3,cafe:0x7a5230,'café':0x7a5230,dorado:0xd4a72c,dorada:0xd4a72c};
-const colorHex=c=>{const k=String(c||'').toLowerCase().split(/[\s,/-]+/).find(w=>COLORES[w]);return k?COLORES[k]:0x1769ff};
-function zonasVeh(L){
- const Z={},peor={bad:3,warn:2,ok:1},rec=new Set((S.hist||[]).filter(r=>r.itemId&&r.f&&diasHasta(r.f)>=-15).map(r=>r.itemId));
- L.forEach(x=>{const k=zonaDe(x.it.nombre);if(k==='carroceria')return;const z=Z[k]||(Z[k]={st:'ok',items:[],cambiada:false,nombre:infoZona(k).n});
-  z.items.push(x);if(peor[x.st]>peor[z.st])z.st=x.st;if(rec.has(x.it.id))z.cambiada=true});
- return Z;
-}
-function salud(L){
- const docs=['soat','tecno'].map(k=>docEstado(S.moto[k])).filter(Boolean),all=[...L.map(x=>x.st),...docs.map(d=>d.st)];
- if(!all.length)return null;return Math.round(100*all.reduce((a,s)=>a+(s==='ok'?1:s==='warn'?.5:0),0)/all.length);
-}
-function anilloSalud(v){
- if(v==null)return '';const c=v>=80?'var(--ok)':v>=50?'var(--warn)':'var(--bad)',L=2*Math.PI*26;
- return `<div class="salud" role="img" aria-label="Salud del vehículo ${v}%"><svg viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--line)" stroke-width="6"/><circle cx="32" cy="32" r="26" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(L*v/100).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 32 32)"/></svg><b>${v}<small>%</small></b><span>Salud</span></div>`;
-}
-let vistaVeh='3d';
-function vVeh3D(L){
- const Z=zonasVeh(L),t=tipoDe(S.moto),sal=salud(L),foto=S.moto.foto;
- const chips=Object.entries(Z).sort((a,b)=>({bad:0,warn:1,ok:2})[a[1].st]-({bad:0,warn:1,ok:2})[b[1].st]).map(([k,z])=>`<button class="zchip ${z.st}" data-act="zona:${k}">${infoZona(k).ic} ${esc(z.nombre)}${z.cambiada&&z.st==='ok'?' ✓':''}</button>`).join('');
- return `<section class="card vehHero">
-  <div class="between" style="align-items:center;gap:10px"><div style="min-width:0"><div class="sm mut">${t.em} ${esc(t.mi)}</div><h2 style="margin:2px 0 0">${esc([S.moto.marca,S.moto.modelo].filter(Boolean).join(' ')||t.n)}</h2>
-   <div class="seg" role="tablist" aria-label="Vista del vehículo"><button role="tab" aria-selected="${vistaVeh==='3d'}" data-act="vista:3d">Vista 3D</button><button role="tab" aria-selected="${vistaVeh==='foto'}" data-act="vista:foto">${foto?'Foto':'📷 Foto'}</button></div></div>${anilloSalud(sal)}</div>
-  ${vistaVeh==='foto'?`<div class="vehFoto" id="vehFoto">${foto?'<div class="sm mut">Cargando foto…</div>':`<label class="fotoVacia"><input type="file" accept="image/*" id="vehFotoIn" hidden><span style="font-size:34px">📷</span><b>Agrega una foto de tu ${esc(t.n.toLowerCase().split(' ')[0])}</b><span class="sm mut">Se guarda solo en este teléfono</span></label>`}</div>
-   ${foto?`<div class="row" style="gap:8px;margin-top:8px"><label class="pill" style="cursor:pointer"><input type="file" accept="image/*" id="vehFotoIn" hidden>Cambiar foto</label><button class="ghost" data-act="vehFotoQuitar">Quitar</button></div>`:''}`
-  :`<div class="v3dEsc" id="v3d"><div class="v3dCarga"><span class="spin"></span>Armando tu ${esc(t.n.toLowerCase().split(' ')[0])} en 3D…</div></div>
-   <p class="sm mut v3dAyuda">👆 Gira con el dedo · toca una pieza para ver cuándo le toca</p>`}
-  ${chips?`<div class="zchips">${chips}</div>`:''}
- </section>`;
-}
-function zonaHTML(k){
- const Z=zonasVeh(calcAll()),z=Z[k];if(!z)return '';const inf=infoZona(k);
- return `<div class="ov" role="dialog" aria-modal="true" aria-label="${esc(inf.n)}"><div class="dlg hoja"><div class="between"><h2 style="margin:0">${inf.ic} ${esc(inf.n)}</h2><span class="tag ${z.st}">${LBL[z.st]}</span></div>
-  ${z.items.sort((a,b)=>b.p-a.p).map(x=>{const w=Math.min(100,Math.max(3,x.p*100));return `<div class="zitem"><div class="between"><b>${esc(x.it.nombre)}</b><span class="sm" style="color:${COL[x.st]}">${LBL[x.st]}</span></div>
-   <div class="bar"><i style="width:${w}%;background:${COL[x.st]}"></i></div>
-   <div class="sm mut">${[x.restK!==null?(x.restK>=0?'Faltan ':'Pasado por ')+nK(Math.abs(x.restK))+' km':'',x.restD!==null?(x.restD>=0?'Faltan ':'Pasado por ')+Math.abs(x.restD)+' días':''].filter(Boolean).join(' · ')||'Sin intervalo'} · último cambio ${x.it.ultFecha?fF(x.it.ultFecha):'—'}${x.it.ultKm!=null?' a '+nK(x.it.ultKm)+' km':''}</div>
-   <div class="acts" style="margin-top:6px"><button class="${x.st==='ok'?'ghost':'pri'}" data-act="done:${esc(x.it.id)}">✓ Registrar cambio</button></div></div>`}).join('')}
-  <div class="acts"><button class="ghost" data-act="cerrar">Cerrar</button></div></div></div>`;
-}
-async function montar3D(){
- let el=$('#v3d');if(!el||!window.Vehix3D)return;
- const L=calcAll(),Z=zonasVeh(L),zonas={};Object.entries(Z).forEach(([k,z])=>zonas[k]={st:z.st,cambiada:z.cambiada,nombre:z.nombre});
- try{await Vehix3D.montar(el,{tipo:S.moto.tipo||'moto',color:colorHex(S.moto.color),zonas,alTocar:k=>abrir(zonaHTML(k),'zona')});const e2=$('#v3d'),c=e2&&e2.querySelector('canvas')&&e2.querySelector('.v3dCarga');if(c)c.remove()}
- catch(e){el=$('#v3d')||el;const c=el.querySelector('.v3dCarga');el.classList.add('sin3d');if(c)c.innerHTML=`<span style="font-size:42px">${tipoDe(S.moto).em}</span><span class="sm mut">La vista 3D no está disponible en este dispositivo. Toca una pieza de abajo.</span>`}
-}
-async function mostrarFotoVeh(){const el=$('#vehFoto');if(!el||!S.moto.foto)return;const d=await fotoGet(S.moto.foto).catch(()=>null);if($('#vehFoto')===el)el.innerHTML=d?`<img src="${esc(d)}" alt="Foto de tu vehículo">`:'<div class="sm mut">La foto no está en este teléfono.</div>'}
 function vInicio(L,A){
  // cuenta piezas y documentos (SOAT, técnico-mecánica) para que coincida con las alertas
  const cnt={ok:0,warn:0,bad:0};L.forEach(x=>cnt[x.st]++);['soat','tecno'].forEach(k=>{const e=docEstado(S.moto[k]);if(e)cnt[e.st]++});
  const prox=L.slice(0,3);
  return `${window.vehixNube?vehixNube.avisosHTML():''}<h1>Hola, ${esc(S.cuenta.nombre.split(' ')[0])}</h1>
  <p class="mut" style="margin:4px 0 0">${esc([S.moto.marca,S.moto.modelo].filter(Boolean).join(' '))}${S.moto.placa?' · '+esc(S.moto.placa):''}</p>
- ${vVeh3D(L)}
  <section class="dash">
   <div><div class="mut sm">Kilometraje actual · ${S.moto.km==null?'sin registrar':'actualizado '+fF(S.moto.kmFecha)}</div><div class="odo"><b>${S.moto.km==null?'—':nK(S.moto.km)}</b><span>km</span></div></div>
   <form novalidate class="odoin" id="fOdo"><input id="odo" type="number" inputmode="numeric" min="0" placeholder="Nuevo km del odómetro" aria-label="Nuevo kilometraje"><button class="pri">Actualizar</button></form>
@@ -857,7 +777,7 @@ ${vehixNube.cuentasHTML()}`:''}
    :`<label>Para confirmar que eres tú, escribe tu contraseña<input id="cfClave" type="password" autocomplete="current-password"></label>
      <div class="acts"><button class="ghost red" data-act="borrarcuenta2">Verificar y eliminar para siempre</button><button class="ghost" data-act="borrarcuenta0">Cancelar</button></div>`}
   <div class="msg" role="status">${esc(msgs.borrarMsg||'')}</div></div>
-  <p class="sm mut" style="margin:0">VehiX v3.3 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></p></div>`;
+  <p class="sm mut" style="margin:0">VehiX v3.2 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></p></div>`;
 }
 
 function render(){
@@ -885,8 +805,6 @@ function render(){
  <main class="wrap">${msgs.global?`<div class="al warn"><span>${ic('alert')}</span><div class="s">${esc(msgs.global)}</div><button class="ghost" data-act="cerrarAviso">OK</button></div>`:''}${body}</main>
  ${menuAb?`<div class="menuFondo" data-act="menu" aria-hidden="true"></div><nav class="menuCaja" id="menuSec" aria-label="Menú de secciones"><div class="between" style="margin-bottom:10px"><span class="brand"><img src="logo-64.png" alt="" width="34" height="34"><span>Vehi<span class="x">X</span></span></span><button class="ghost" data-act="menu" aria-label="Cerrar menú" style="width:44px;height:44px;padding:0">✕</button></div>${navA()}<a href="#cuenta" class="${tab==='cuenta'?'on':''}"><span aria-hidden="true" style="width:22px;text-align:center">👤</span><span>Cuenta</span></a><a href="#cuenta" data-act="reportar"><span aria-hidden="true" style="width:22px;text-align:center">🐞</span><span>Reportar un problema</span></a></nav>`:''}${modal?modal.html:''}`;
  const hd=$('header.top');if(hd)document.documentElement.style.setProperty('--hdr',hd.offsetHeight+'px');
- if($('#v3d'))montar3D();if($('#vehFoto'))mostrarFotoVeh();
- const fi=$('#vehFotoIn');if(fi)fi.onchange=async()=>{if(!fi.files||!fi.files[0])return;try{const id='veh-'+S.act+'-'+uid();await fotoPut(id,await comprimir(fi.files[0]));if(S.moto.foto)fotoDel(S.moto.foto);S.moto.foto=id;vistaVeh='foto';save()}catch(e){aviso('No se pudo guardar la foto.')}};
 }
 
 // ---------- modales ----------
@@ -916,7 +834,7 @@ const abrir=(html,k,id)=>{modal={html,k,id};render()};
 const cerrar=()=>{modal=null;msgs.delit=0;render()};
 const byId=id=>S.items.find(x=>x.id===id);
 const cargarPresets=(km,tipo)=>{const ex=new Set(S.items.map(i=>i.nombre.toLowerCase()));let n=0;
- (cuatroR(tipo||(S.moto&&S.moto.tipo))?PRESETS_CARRO:(tipo||(S.moto&&S.moto.tipo))==='scooter'?PRESETS_SCOOTER:PRESETS).forEach(p=>{if(!ex.has(p[0].toLowerCase())){S.items.push({id:uid(),nombre:p[0],cat:p[1],cadaKm:p[2],cadaMeses:p[3],nota:p[4],ultKm:km,ultFecha:hoy()});n++}});return n};
+ ((tipo||(S.moto&&S.moto.tipo))==='carro'?PRESETS_CARRO:PRESETS).forEach(p=>{if(!ex.has(p[0].toLowerCase())){S.items.push({id:uid(),nombre:p[0],cat:p[1],cadaKm:p[2],cadaMeses:p[3],nota:p[4],ultKm:km,ultFecha:hoy()});n++}});return n};
 
 // ---------- eventos ----------
 document.addEventListener('click',async e=>{
@@ -963,9 +881,6 @@ document.addEventListener('click',async e=>{
  if(k==='prueba'){if(S.cuenta.pruebaUsada)return;uso('prueba');S.cuenta.pruebaHasta=sumarDias(hoy(),PRO.prueba);S.cuenta.pruebaUsada=true;msgs.pro='¡Listo! Tienes VehiX Pro gratis hasta el '+fF(S.cuenta.pruebaHasta)+'.';return save()}
  if(k==='suscribir'){if(PLAY)return;uso('ver_pago_'+id);if(CFG.pagos&&typeof window.vehixIniciarPago==='function')return window.vehixIniciarPago(id);msgs.pro='Los pagos con Mercado Pago se activan muy pronto. Mientras tanto disfruta tu prueba gratis de '+durPrueba()+'.';return render()}
  if(k==='menu'){menuAb=!menuAb;return render()}
- if(k==='vista'){vistaVeh=id==='foto'?'foto':'3d';return render()}
- if(k==='zona'){if(window.Vehix3D)Vehix3D.resaltar(id);return abrir(zonaHTML(id),'zona')}
- if(k==='vehFotoQuitar'){fotoDel(S.moto.foto);delete S.moto.foto;return save()}
  if(k==='reportar'){if(e&&e.preventDefault)e.preventDefault();menuAb=false;const sec=(location.hash.slice(1)||'inicio');
   if(window.vehixNube)return abrir(vehixNube.reporteForm(sec),'reporte');
   location.href='mailto:vehix.app1@gmail.com?subject='+encodeURIComponent('Reporte VehiX '+VERSION)+'&body='+encodeURIComponent('Sección: '+sec+'\nCuéntanos qué pasó:\n');return render()}

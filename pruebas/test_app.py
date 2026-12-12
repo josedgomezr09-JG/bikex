@@ -1517,53 +1517,6 @@ def _(b):
     check(pg.evaluate("localStorage.getItem('motoApp2')") in (None, "null") or not __import__("json").loads(pg.evaluate("localStorage.getItem('motoApp2')") or "{}").get("vehs"), "quedaron datos")
     sin_errores(pg); ctx.close()
 
-def veh(pg, tipo, color="rojo", km=10000):
-    pg.select_option("#mTipo", tipo); pg.fill("#mMar", "Marca"); pg.fill("#mMod", "Modelo"); pg.fill("#mCol", color)
-    pg.fill("#mPla", "XYZ45F"); pg.fill("#mKm", str(km)); pg.click("#fSetup button.pri"); pg.wait_for_selector("#app h1")
-
-
-@caso("3D", "3D-01", "Inicio muestra el vehículo en 3D (o la vista de respaldo) con salud, piezas y vista de foto, para los 5 tipos")
-def _(b):
-    for tipo in ["moto", "scooter", "carro", "camioneta", "camion"]:
-        ctx, pg = nueva(b); registrar(pg); veh(pg, tipo)
-        pg.wait_for_function("()=>{const e=document.querySelector('#v3d');return e&&(e.querySelector('canvas')||e.classList.contains('sin3d'))}", timeout=10000)
-        check(pg.locator(".salud").count() == 1, f"{tipo}: falta el anillo de salud")
-        check(pg.locator(".zchip").count() >= 4, f"{tipo}: faltan las piezas")
-        pg.click("[data-act='vista:foto']"); check(pg.locator(".vehFoto").count() == 1, f"{tipo}: no cambia a foto")
-        pg.click("[data-act='vista:3d']"); pg.wait_for_selector("#v3d")
-        sin_errores(pg); ctx.close()
-
-
-@caso("3D", "3D-02", "Tocar una pieza abre sus repuestos con estado y Registrar cambio; al registrarla sale como recién cambiada")
-def _(b):
-    ctx, pg = nueva(b); registrar(pg); veh(pg, "moto")
-    pg.fill("#fOdo input", "13400"); pg.click("#fOdo button"); pg.wait_for_timeout(300)
-    chip = pg.locator(".zchip.bad").first; check(chip.count() == 1, "no hay pieza vencida"); nombre = chip.inner_text()
-    chip.click(); pg.wait_for_selector(".ov .zitem")
-    check("Vencido" in pg.inner_text(".ov"), "no muestra el estado"); pg.locator(".ov [data-act^='done:']").first.click()
-    pg.wait_for_selector(".ov form"); pg.locator(".ov form button.pri").first.click(); pg.wait_for_timeout(300)
-    ir(pg, "inicio"); pg.wait_for_selector(".zchip")
-    check(pg.locator(".zchip:has-text('✓')").count() >= 1 or pg.locator(".zchip.bad").count() < 2, "no se marca como cambiada")
-    sin_errores(pg); ctx.close()
-
-
-@caso("3D", "3D-03", "Sin WebGL la app no falla: muestra la vista de respaldo y las piezas siguen funcionando")
-def _(b):
-    ctx, pg = nueva(b); ctx.add_init_script("HTMLCanvasElement.prototype.getContext=function(){return null}")
-    registrar(pg); veh(pg, "carro")
-    pg.wait_for_selector("#v3d.sin3d", timeout=8000); check("no está disponible" in pg.inner_text("#v3d"), "sin aviso")
-    pg.locator(".zchip").first.click(); pg.wait_for_selector(".ov .zitem")
-    sin_errores(pg); ctx.close()
-
-
-@caso("3D", "3D-04", "Cada tipo usa sus piezas: scooter con correa CVT y sin cadena; camión y camioneta con las de carro")
-def _(b):
-    for tipo, si, no in [("scooter", "Correa de transmisión", "cadena"), ("camion", "Correa de repartición", "Kit de arrastre"), ("camioneta", "Aceite de caja", "Kit de arrastre")]:
-        ctx, pg = nueva(b); registrar(pg); veh(pg, tipo); ir(pg, "piezas")
-        t = pg.inner_text("main"); check(si.lower() in t.lower(), f"{tipo}: falta {si}"); check(no.lower() not in t.lower(), f"{tipo}: sobra {no}")
-        ctx.close()
-
-
 # =====================================================================
 def main():
     with sync_playwright() as p:
