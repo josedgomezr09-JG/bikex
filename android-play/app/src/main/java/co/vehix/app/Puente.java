@@ -46,6 +46,77 @@ public class Puente {
         Avisos.prefs(act).edit().putString("lista", listaJson).apply();
     }
 
+    // ------------------------------------------------------------------ recorridos automáticos
+    /** {activo, grabando, permisos:{ubicacion, siempre, actividad, notificaciones}, android} */
+    @JavascriptInterface
+    public String recEstado() {
+        try {
+            return new org.json.JSONObject().put("activo", Recorridos.activo(act)).put("grabando", ServicioRecorrido.corriendo)
+                .put("permisos", Recorridos.permisos(act)).put("android", Build.VERSION.SDK_INT).toString();
+        } catch (Exception e) { return "{}"; }
+    }
+
+    /**
+     * Pide el siguiente permiso que falte, en el orden que exige Android:
+     * 1) ubicación precisa + actividad física (y notificaciones), 2) ubicación "todo el tiempo" (Android abre sus ajustes).
+     * La app web muestra antes el aviso de por qué se pide.
+     */
+    @JavascriptInterface
+    public String recPedirPermiso() {
+        org.json.JSONObject p = Recorridos.permisos(act);
+        if (!p.optBoolean("ubicacion") || !p.optBoolean("actividad") || !p.optBoolean("notificaciones")) {
+            java.util.ArrayList<String> l = new java.util.ArrayList<>();
+            if (!p.optBoolean("ubicacion")) { l.add(android.Manifest.permission.ACCESS_FINE_LOCATION); l.add(android.Manifest.permission.ACCESS_COARSE_LOCATION); }
+            if (!p.optBoolean("actividad") && Build.VERSION.SDK_INT >= 29) l.add(android.Manifest.permission.ACTIVITY_RECOGNITION);
+            if (!p.optBoolean("notificaciones") && Build.VERSION.SDK_INT >= 33) l.add(PERMISO);
+            final String[] arr = l.toArray(new String[0]);
+            act.runOnUiThread(() -> act.requestPermissions(arr, 8));
+            return "pidiendo";
+        }
+        if (!p.optBoolean("siempre") && Build.VERSION.SDK_INT >= 29) {
+            // En Android 11+ el sistema lleva al usuario a los ajustes de ubicación de VehiX para elegir "Permitir todo el tiempo"
+            act.runOnUiThread(() -> act.requestPermissions(new String[]{android.Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 9));
+            return "ajustes";
+        }
+        return "listo";
+    }
+
+    /** Abre los ajustes de la app (si el usuario negó un permiso y Android ya no deja volver a preguntar). */
+    @JavascriptInterface
+    public void abrirAjustes() {
+        try {
+            android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + act.getPackageName()));
+            act.startActivity(i);
+        } catch (Exception e) { }
+    }
+
+    @JavascriptInterface
+    public boolean recActivar(boolean si) {
+        Recorridos.prefs(act).edit().putBoolean("activo", si).apply();
+        if (si) { if (!Recorridos.tienePermisos(act)) return false; Recorridos.registrar(act); }
+        else Recorridos.quitar(act);
+        return true;
+    }
+
+    @JavascriptInterface
+    public void recConfig(String json) { Recorridos.configurar(act, json); }
+
+    @JavascriptInterface
+    public String recPendientes() { return Recorridos.pendientes(act); }
+
+    @JavascriptInterface
+    public void recConfirmar(String ids) { Recorridos.confirmar(act, ids); }
+
+    @JavascriptInterface
+    public boolean recIniciar() {
+        if (!Recorridos.tienePermisosPrimerPlano(act)) return false;
+        ServicioRecorrido.iniciar(act, true);
+        return true;
+    }
+
+    @JavascriptInterface
+    public void recTerminar(boolean guardar) { ServicioRecorrido.detener(act, guardar); }
+
     /** Comparte un archivo creado por la app (por ejemplo el historial en PDF). */
     @JavascriptInterface
     public void compartirArchivo(String base64, String nombre, String mime) {

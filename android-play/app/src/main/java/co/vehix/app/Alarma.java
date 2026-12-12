@@ -10,6 +10,7 @@ public class Alarma extends BroadcastReceiver {
     public void onReceive(Context c, Intent i) {
         if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) {
             Avisos.programarRevisionDiaria(c);
+            Recorridos.registrar(c);   // tras reiniciar el teléfono, Android olvida los avisos de movimiento
         }
         Avisos.revisar(c);
     }

@@ -25,6 +25,14 @@ public class MainActivity extends Activity {
         + "<a href='" + URL + "'>Reintentar</a></div></body></html>";
 
     private WebView web;
+    private static java.lang.ref.WeakReference<MainActivity> viva = new java.lang.ref.WeakReference<>(null);
+
+    /** Avisa a la app web (si está abierta) que pasó algo, por ejemplo que terminó un recorrido. */
+    static void avisarWeb(final String evento) {
+        final MainActivity a = viva.get();
+        if (a == null || a.web == null) return;
+        a.runOnUiThread(() -> a.web.evaluateJavascript("window.dispatchEvent(new Event('" + evento + "'))", null));
+    }
     private ValueCallback<Uri[]> elegir;
     static final int FOTO = 7;
 
@@ -93,11 +101,28 @@ public class MainActivity extends Activity {
             }
         });
 
+        viva = new java.lang.ref.WeakReference<>(this);
         Avisos.crearCanal(this);
+        Recorridos.registrar(this);   // vuelve a pedir los avisos de movimiento (por si se actualizó la app)
         Avisos.programarRevisionDiaria(this);
 
-        if (estado == null) web.loadUrl(URL);
+        String ir = getIntent() != null ? getIntent().getStringExtra("ir") : null;
+        if (estado == null) web.loadUrl(ir != null ? URL + "#" + ir : URL);
         else web.restoreState(estado);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // al volver (por ejemplo de los ajustes de permisos) la app revisa permisos y recorridos nuevos
+        if (web != null) web.evaluateJavascript("window.dispatchEvent(new Event('vehixvolver'))", null);
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        String ir = i.getStringExtra("ir");
+        if (ir != null && web != null) web.evaluateJavascript("location.hash='" + ir.replaceAll("[^a-z]", "") + "'", null);
     }
 
     @Override
