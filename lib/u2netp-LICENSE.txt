@@ -1,1 +1,0 @@
-U2-Net (u2netp) — Apache License 2.0 — https://github.com/xuebinqin/U-2-Net (archivo distribuido por rembg)
