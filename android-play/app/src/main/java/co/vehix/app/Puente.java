@@ -102,7 +102,7 @@ public class Puente {
 
     @JavascriptInterface
     public boolean recActivar(boolean si) {
-        Recorridos.prefs(act).edit().putBoolean("activo", si).apply();
+        Recorridos.prefs(act).edit().putBoolean("activo", si).putBoolean("desactivado", !si).apply();   // "desactivado": lo apagó el usuario
         if (si) { if (!Recorridos.tienePermisos(act)) return false; Recorridos.registrar(act); }
         else Recorridos.quitar(act);
         return true;

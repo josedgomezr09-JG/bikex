@@ -28,7 +28,15 @@ public class Recorridos {
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("vehix-rec", Context.MODE_PRIVATE); }
 
-    static boolean activo(Context c) { return prefs(c).getBoolean("activo", false); }
+    /**
+     * Activo si el usuario lo activó, o si dio el permiso de ubicación (aunque haya sido desde los ajustes del teléfono),
+     * salvo que lo haya desactivado él mismo en VehiX.
+     */
+    static boolean activo(Context c) {
+        SharedPreferences p = prefs(c);
+        if (p.getBoolean("desactivado", false)) return false;
+        return p.getBoolean("activo", false) || tienePermisos(c);
+    }
 
     static boolean tienePermisos(Context c) {
         if (c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != 0) return false;

@@ -132,7 +132,7 @@ public class MainActivity extends Activity {
                 + "• Las rutas se guardan solo en este teléfono.\n• No compartimos tu ubicación con nadie ni la usamos para publicidad.\n"
                 + "• Mientras se mide un recorrido verás una notificación. Puedes desactivarlo cuando quieras en Recorridos.")
             .setPositiveButton("Activar", (d, w) -> {
-                Recorridos.prefs(this).edit().putBoolean("activo", true).apply();
+                Recorridos.prefs(this).edit().putBoolean("activo", true).putBoolean("desactivado", false).apply();
                 java.util.ArrayList<String> l = new java.util.ArrayList<>();
                 l.add(android.Manifest.permission.ACCESS_FINE_LOCATION); l.add(android.Manifest.permission.ACCESS_COARSE_LOCATION);
                 if (Build.VERSION.SDK_INT >= 29) l.add(android.Manifest.permission.ACTIVITY_RECOGNITION);
