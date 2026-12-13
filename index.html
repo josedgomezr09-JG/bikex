@@ -253,7 +253,7 @@ const datos=()=>{sync();return {v:3,ts:S.ts,cuenta:S.cuenta,vehs:S.vehs,act:S.ac
 function nuevoVeh(f,presets){f.kmFecha=f.km==null?'':hoy();const v={id:uid(),ficha:f,items:[],hist:[],tanq:[],lujos:[],lavadas:[]};S.vehs.push(v);S.act=v.id;enlazar();if(presets)cargarPresets(f.km,f.tipo);return v}
 function alertasDe(v){sync();const a0=S.act;S.act=v.id;enlazar();const A=alertas();S.act=a0;enlazar();return A}
 let menuAb=false;
-const VERSION='3.5';
+const VERSION='3.6';
 window.__vehixErrores=[];window.addEventListener('error',e=>{try{window.__vehixErrores.push((e.message||'')+' @'+String(e.filename||'').split('/').pop()+':'+e.lineno);window.__vehixErrores=window.__vehixErrores.slice(-5)}catch(x){}});window.addEventListener('unhandledrejection',e=>{try{window.__vehixErrores.push('promesa: '+String(e.reason&&e.reason.message||e.reason).slice(0,200));window.__vehixErrores=window.__vehixErrores.slice(-5)}catch(x){}});
 let S=vacio(),ref=null,modo='local',sesion=false,modal=null,filtro='Todos',msgs={},cargado=false;
 let writing=false,dirty=false,wT=null,remoto=null;
@@ -604,7 +604,7 @@ function vPro(){
 
 // ---------- vistas de acceso ----------
 function vAuth(){
- if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v3.5 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
+ if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v3.6 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
  const reg=!S.cuenta;
  return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">
  <h1>${reg?'Crea tu cuenta':'Iniciar sesión'}</h1>
@@ -624,7 +624,7 @@ function vAuth(){
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Entrar</button>
    <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
- <p class="note">VehiX v3.5 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ <p class="note">VehiX v3.6 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
  </div></main>${modal?modal.html:''}`;
 }
 function camposMoto(m){
@@ -788,7 +788,7 @@ ${vehixNube.cuentasHTML()}`:''}
    :`<label>Para confirmar que eres tú, escribe tu contraseña<input id="cfClave" type="password" autocomplete="current-password"></label>
      <div class="acts"><button class="ghost red" data-act="borrarcuenta2">Verificar y eliminar para siempre</button><button class="ghost" data-act="borrarcuenta0">Cancelar</button></div>`}
   <div class="msg" role="status">${esc(msgs.borrarMsg||'')}</div></div>
-  <p class="sm mut" style="margin:0">VehiX v3.5 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></p></div>`;
+  <p class="sm mut" style="margin:0">VehiX v3.6 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></p></div>`;
 }
 
 function render(){
@@ -933,7 +933,12 @@ function vRecorridos(){
 // Se pregunta solo (como Life360): al terminar de registrar el vehículo y, si la app se actualiza, la primera vez que se abre.
 // Si dice "Ahora no", queda un aviso en Inicio y se vuelve a preguntar a los 7 días. Google exige mostrar el aviso antes del permiso.
 const SEMANA=7*864e5;
-function recDebePreguntar(){const n=RECN();if(!n||!S.moto||modal)return false;const c=recCfg();return !c.activo&&(!c.luego||Date.now()-c.luego>SEMANA)}
+// la app de Android 3.4+ ya pregunta sola al instalar: aquí solo se sincroniza y se repregunta a los 7 días si dijo "Ahora no"
+function recSincronizar(){const n=RECN();if(!n||!S.moto)return;const e=recEstado();if(!e)return;const c=recCfg();let cambio=false;
+ if(e.activo&&!c.activo){c.activo=true;c.luego=0;cambio=true}
+ if(!e.activo&&e.preguntado&&!c.activo&&!c.luego){c.luego=Date.now();cambio=true}
+ if(cambio)save()}
+function recDebePreguntar(){const n=RECN();if(!n||!S.moto||modal)return false;recSincronizar();const c=recCfg();return !c.activo&&(!c.luego||Date.now()-c.luego>SEMANA)}
 function recPreguntar(){if(recDebePreguntar()){abrir(recAvisoHTML(),'recAviso')}}
 function recBanner(){
  const n=RECN();if(!n||!S.moto)return '';const c=recCfg(),e=recEstado(),p=(e&&e.permisos)||{};
@@ -1248,7 +1253,7 @@ document.addEventListener('change',e=>{
 });
 setInterval(()=>{const n=RECN();if(!n||!sesion||!S.moto||modal||document.hidden)return;const e=recEstado();if(e&&e.grabando&&['#recorridos','#inicio',''].includes(location.hash))render()},5000);
 ['vehixvolver','vehixrecorrido','vehixperm'].forEach(ev=>window.addEventListener(ev,()=>{
- if(!sesion||!S.moto)return;const n=RECN();
+ if(!sesion||!S.moto)return;const n=RECN();recSincronizar();
  if(n&&recCfg().activo){const e=recEstado();if(e&&e.permisos&&e.permisos.ubicacion&&e.permisos.siempre&&e.permisos.actividad&&!e.activo)n.recActivar(true)}
  traerRecorridos();if(location.hash==='#recorridos'&&!modal)render();
 }));

@@ -1588,6 +1588,22 @@ def _(b):
     sin_errores(pg); ctx.close()
 
 
+@caso("REC", "REC-07", "Android 3.4: si la app ya activó el kilometraje al instalar, la página lo reconoce y no vuelve a preguntar; si dijo 'Ahora no', espera 7 días")
+def _(b):
+    ctx, pg = nueva(b); ctx.add_init_script(MOCK_NATIVO + "__rec.activo=true;__rec.preguntado=true;__rec.perm={ubicacion:true,siempre:true,actividad:true,notificaciones:true,bateria:true};")
+    ctx.add_init_script("const _e=VehiXNative.recEstado;VehiXNative.recEstado=()=>{const o=JSON.parse(_e());o.preguntado=__rec.preguntado;return JSON.stringify(o)}")
+    registrar(pg); veh(pg, "moto"); pg.wait_for_timeout(1200)
+    check(pg.locator(".ov [data-act='recAceptar']").count() == 0, "preguntó otra vez aunque ya estaba activo")
+    check("Kilometraje automático activo" in pg.inner_text("main"), "no reconoce que ya está activo")
+    ctx.close()
+    ctx, pg = nueva(b); ctx.add_init_script(MOCK_NATIVO + "__rec.preguntado=true;")
+    ctx.add_init_script("const _e=VehiXNative.recEstado;VehiXNative.recEstado=()=>{const o=JSON.parse(_e());o.preguntado=__rec.preguntado;return JSON.stringify(o)}")
+    registrar(pg); veh(pg, "moto"); pg.wait_for_timeout(1200)
+    check(pg.locator(".ov [data-act='recAceptar']").count() == 0, "preguntó otra vez justo después de 'Ahora no' en Android")
+    check(pg.locator(".recBan").count() == 1, "falta el aviso para activarlo después")
+    sin_errores(pg); ctx.close()
+
+
 @caso("REC", "REC-02", "Android: un recorrido detectado se suma solo al odómetro, se lista, se ve en el mapa, se mueve de vehículo y se borra")
 def _(b):
     ctx, pg = nueva(b); ctx.add_init_script(MOCK_NATIVO)

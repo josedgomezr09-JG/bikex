@@ -105,15 +105,71 @@ public class MainActivity extends Activity {
         Avisos.crearCanal(this);
         Recorridos.registrar(this);   // vuelve a pedir los avisos de movimiento (por si se actualizó la app)
         Avisos.programarRevisionDiaria(this);
+        // Primera vez que se abre la app (recién instalada o actualizada): ofrecer el kilometraje automático de una vez
+        if (!Recorridos.prefs(this).getBoolean("preguntado", false)) web.postDelayed(this::avisoUbicacion, 1200);
 
         String ir = getIntent() != null ? getIntent().getStringExtra("ir") : null;
         if (estado == null) web.loadUrl(ir != null ? URL + "#" + ir : URL);
         else web.restoreState(estado);
     }
 
+    // ------------------------------------------------------------------ kilometraje automático al instalar
+    // Google exige mostrar este aviso (con este texto) ANTES de pedir la ubicación en segundo plano.
+    private static final int PERM_INICIO = 18, PERM_SIEMPRE = 19;
+
+    private android.app.AlertDialog.Builder dialogo() {
+        return new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setCancelable(false);
+    }
+
+    private void avisoUbicacion() {
+        if (isFinishing()) return;
+        Recorridos.prefs(this).edit().putBoolean("preguntado", true).apply();
+        if (Recorridos.activo(this) && Recorridos.tienePermisos(this)) return;
+        dialogo().setTitle("📍 Kilometraje automático")
+            .setMessage("VehiX recopila datos de ubicación para detectar tus recorridos, medir los kilómetros y actualizar el odómetro automáticamente, "
+                + "incluso cuando la app está cerrada o no se está usando.\n\n"
+                + "Así no tienes que acordarte de nada: te avisamos a tiempo del cambio de aceite y las piezas.\n\n"
+                + "• Las rutas se guardan solo en este teléfono.\n• No compartimos tu ubicación con nadie ni la usamos para publicidad.\n"
+                + "• Mientras se mide un recorrido verás una notificación. Puedes desactivarlo cuando quieras en Recorridos.")
+            .setPositiveButton("Activar", (d, w) -> {
+                Recorridos.prefs(this).edit().putBoolean("activo", true).apply();
+                java.util.ArrayList<String> l = new java.util.ArrayList<>();
+                l.add(android.Manifest.permission.ACCESS_FINE_LOCATION); l.add(android.Manifest.permission.ACCESS_COARSE_LOCATION);
+                if (Build.VERSION.SDK_INT >= 29) l.add(android.Manifest.permission.ACTIVITY_RECOGNITION);
+                if (Build.VERSION.SDK_INT >= 33) l.add("android.permission.POST_NOTIFICATIONS");
+                requestPermissions(l.toArray(new String[0]), PERM_INICIO);
+            })
+            .setNegativeButton("Ahora no", null).show();
+    }
+
+    /** Paso 2: la ubicación "Permitir todo el tiempo" (en Android 11+ el sistema abre los ajustes de ubicación de VehiX). */
+    private void pedirSiempre() {
+        if (Build.VERSION.SDK_INT < 29 || checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION) == 0) { listoUbicacion(); return; }
+        dialogo().setTitle("Un paso más")
+            .setMessage("Para registrar tus recorridos con la app cerrada, en la siguiente pantalla elige \"Permitir todo el tiempo\".")
+            .setPositiveButton("Continuar", (d, w) -> requestPermissions(new String[]{android.Manifest.permission.ACCESS_BACKGROUND_LOCATION}, PERM_SIEMPRE))
+            .setNegativeButton("Ahora no", null).show();
+    }
+
+    /** Paso 3: que el fabricante no apague la medición para ahorrar batería. */
+    private void listoUbicacion() {
+        Recorridos.registrar(this);
+        if (web != null) web.evaluateJavascript("window.dispatchEvent(new Event('vehixperm'))", null);
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+            dialogo().setTitle("🔋 Batería")
+                .setMessage("Algunos teléfonos apagan la medición para ahorrar batería y se pierden kilómetros. Busca VehiX en la siguiente pantalla y elige \"No optimizar\" o \"Sin restricciones\".")
+                .setPositiveButton("Abrir ajustes", (d, w) -> {
+                    try { startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception e) { }
+                })
+                .setNegativeButton("Ahora no", null).show();
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        if (Recorridos.activo(this) && Recorridos.tienePermisos(this)) Recorridos.registrar(this);   // por si dio el permiso desde los ajustes
         // al volver (por ejemplo de los ajustes de permisos) la app revisa permisos y recorridos nuevos
         if (web != null) web.evaluateJavascript("window.dispatchEvent(new Event('vehixvolver'))", null);
     }
@@ -150,6 +206,11 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int codigo, String[] permisos, int[] resultados) {
         super.onRequestPermissionsResult(codigo, permisos, resultados);
+        if (codigo == PERM_INICIO) {
+            if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == 0) pedirSiempre();
+        } else if (codigo == PERM_SIEMPRE) {
+            if (Recorridos.tienePermisos(this)) listoUbicacion();
+        }
         web.evaluateJavascript("window.dispatchEvent(new Event('vehixperm'))", null);
     }
 }

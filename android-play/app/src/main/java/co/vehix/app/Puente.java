@@ -52,6 +52,7 @@ public class Puente {
     public String recEstado() {
         try {
             return new org.json.JSONObject().put("activo", Recorridos.activo(act)).put("grabando", ServicioRecorrido.corriendo)
+                .put("preguntado", Recorridos.prefs(act).getBoolean("preguntado", false))
                 .put("permisos", Recorridos.permisos(act)).put("android", Build.VERSION.SDK_INT)
                 .put("km", Math.round(ServicioRecorrido.kmVivo * 10) / 10.0)
                 .put("min", ServicioRecorrido.corriendo ? (System.currentTimeMillis() - ServicioRecorrido.inicioVivo) / 60000 : 0).toString();
