@@ -43,6 +43,12 @@ nav.tabs a.on,.bnav a.on{color:var(--ink)}nav.tabs a.on{background:var(--pan2)}
  .menuCaja .badge{position:static;margin-left:auto}
  @keyframes entra{from{transform:translateX(-100%)}to{transform:none}}@keyframes aparece{from{opacity:0}to{opacity:1}}
 
+.g360{margin-top:14px;border-radius:20px;background:#fff;color:#1b2230;overflow:hidden}
+.g360cta{display:flex;gap:12px;align-items:flex-start;padding:14px}.g360cta .ghost{color:#1b2230;border-color:#cdd3dc}.g360ico{color:#9aa0a8;flex:none;padding-top:2px}
+.v360Esc{position:relative;aspect-ratio:3/2;background:#fff}
+.g360pie{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 10px 10px 16px;color:#8a8f98;font-size:13px}
+.g360pie .mini{min-width:44px;min-height:44px;border-radius:12px;border:1px solid #e3e6eb;background:#f6f7f9;color:#1b2230;font-size:16px;padding:0}
+.recBan{display:flex;gap:10px;align-items:flex-start;width:100%;margin:12px 0 0;text-decoration:none;color:inherit;font:inherit;cursor:pointer}
 .recHero{display:grid;gap:10px;justify-items:start;margin-top:12px;background:linear-gradient(135deg,rgba(23,105,255,.18),transparent 70%)}
 .recIco{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:rgba(23,105,255,.2)}.recIco .i{width:26px;height:26px}
 .perms{list-style:none;margin:0;padding:0;display:grid;gap:10px}.perm{display:flex;gap:10px;align-items:flex-start}.perm>span{width:24px;height:24px;flex:none;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);font-size:13px;font-weight:800}.perm.ok>span{background:var(--ok);border-color:var(--ok);color:#04170b}
@@ -159,6 +165,7 @@ textarea{min-height:110px;font:13px "JetBrains Mono",monospace}
 </svg>
 <div id="app"><main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128"><h1>VehiX</h1><p class="note" id="boot">Cargando tus datos…</p></div></main></div>
 <script src="config.js"></script>
+<script src="spin360.js" defer></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -251,7 +258,7 @@ const datos=()=>{sync();return {v:3,ts:S.ts,cuenta:S.cuenta,vehs:S.vehs,act:S.ac
 function nuevoVeh(f,presets){f.kmFecha=f.km==null?'':hoy();const v={id:uid(),ficha:f,items:[],hist:[],tanq:[],lujos:[],lavadas:[]};S.vehs.push(v);S.act=v.id;enlazar();if(presets)cargarPresets(f.km,f.tipo);return v}
 function alertasDe(v){sync();const a0=S.act;S.act=v.id;enlazar();const A=alertas();S.act=a0;enlazar();return A}
 let menuAb=false;
-const VERSION='3.3';
+const VERSION='3.4';
 window.__vehixErrores=[];window.addEventListener('error',e=>{try{window.__vehixErrores.push((e.message||'')+' @'+String(e.filename||'').split('/').pop()+':'+e.lineno);window.__vehixErrores=window.__vehixErrores.slice(-5)}catch(x){}});window.addEventListener('unhandledrejection',e=>{try{window.__vehixErrores.push('promesa: '+String(e.reason&&e.reason.message||e.reason).slice(0,200));window.__vehixErrores=window.__vehixErrores.slice(-5)}catch(x){}});
 let S=vacio(),ref=null,modo='local',sesion=false,modal=null,filtro='Todos',msgs={},cargado=false;
 let writing=false,dirty=false,wT=null,remoto=null;
@@ -307,7 +314,7 @@ async function iniciar(){
  normalizar();
  try{sesion=localStorage.getItem('motoSes')===(S.cuenta&&S.cuenta.usuario)}catch(e){}
  await bioCheck();
- cargado=true;render();setTimeout(()=>{if(sesion&&S.moto)traerRecorridos()},400);
+ cargado=true;render();setTimeout(()=>{if(sesion&&S.moto){traerRecorridos();recPreguntar()}},400);
 }
 
 // ---------- cálculos ----------
@@ -602,7 +609,7 @@ function vPro(){
 
 // ---------- vistas de acceso ----------
 function vAuth(){
- if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v3.3 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
+ if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v3.4 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
  const reg=!S.cuenta;
  return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">
  <h1>${reg?'Crea tu cuenta':'Iniciar sesión'}</h1>
@@ -622,7 +629,7 @@ function vAuth(){
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Entrar</button>
    <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
- <p class="note">VehiX v3.3 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ <p class="note">VehiX v3.4 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
  </div></main>${modal?modal.html:''}`;
 }
 function camposMoto(m){
@@ -675,6 +682,8 @@ function vInicio(L,A){
  const prox=L.slice(0,3);
  return `${window.vehixNube?vehixNube.avisosHTML():''}<h1>Hola, ${esc(S.cuenta.nombre.split(' ')[0])}</h1>
  <p class="mut" style="margin:4px 0 0">${esc([S.moto.marca,S.moto.modelo].filter(Boolean).join(' '))}${S.moto.placa?' · '+esc(S.moto.placa):''}</p>
+ ${recBanner()}
+ ${v360Card()}
  <section class="dash">
   <div><div class="mut sm">Kilometraje actual · ${S.moto.km==null?'sin registrar':'actualizado '+fF(S.moto.kmFecha)}</div><div class="odo"><b>${S.moto.km==null?'—':nK(S.moto.km)}</b><span>km</span></div></div>
   <form novalidate class="odoin" id="fOdo"><input id="odo" type="number" inputmode="numeric" min="0" placeholder="Nuevo km del odómetro" aria-label="Nuevo kilometraje"><button class="pri">Actualizar</button></form>
@@ -785,7 +794,7 @@ ${vehixNube.cuentasHTML()}`:''}
    :`<label>Para confirmar que eres tú, escribe tu contraseña<input id="cfClave" type="password" autocomplete="current-password"></label>
      <div class="acts"><button class="ghost red" data-act="borrarcuenta2">Verificar y eliminar para siempre</button><button class="ghost" data-act="borrarcuenta0">Cancelar</button></div>`}
   <div class="msg" role="status">${esc(msgs.borrarMsg||'')}</div></div>
-  <p class="sm mut" style="margin:0">VehiX v3.3 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></p></div>`;
+  <p class="sm mut" style="margin:0">VehiX v3.4 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></p></div>`;
 }
 
 function render(){
@@ -814,6 +823,7 @@ function render(){
  ${menuAb?`<div class="menuFondo" data-act="menu" aria-hidden="true"></div><nav class="menuCaja" id="menuSec" aria-label="Menú de secciones"><div class="between" style="margin-bottom:10px"><span class="brand"><img src="logo-64.png" alt="" width="34" height="34"><span>Vehi<span class="x">X</span></span></span><button class="ghost" data-act="menu" aria-label="Cerrar menú" style="width:44px;height:44px;padding:0">✕</button></div>${navA()}<a href="#cuenta" class="${tab==='cuenta'?'on':''}"><span aria-hidden="true" style="width:22px;text-align:center">👤</span><span>Cuenta</span></a><a href="#cuenta" data-act="reportar"><span aria-hidden="true" style="width:22px;text-align:center">🐞</span><span>Reportar un problema</span></a></nav>`:''}${modal?modal.html:''}`;
  const hd=$('header.top');if(hd)document.documentElement.style.setProperty('--hdr',hd.offsetHeight+'px');
  if($('#recMapa'))montarMapa();
+ if($('#v360'))montar360();
 }
 
 // ---------- recorridos con GPS: km automáticos ----------
@@ -923,11 +933,23 @@ function vRecorridos(){
  <p class="sm mut">El GPS puede medir un poco distinto al tablero. Cada vez que actualizas el odómetro a mano, VehiX ajusta la diferencia automáticamente.</p>
  ${lista?`<div class="recLista">${lista}</div>`:`<div class="empty card">Todavía no hay recorridos.</div>`}`;
 }
+// Se pregunta solo (como Life360): al terminar de registrar el vehículo y, si la app se actualiza, la primera vez que se abre.
+// Si dice "Ahora no", queda un aviso en Inicio y se vuelve a preguntar a los 7 días. Google exige mostrar el aviso antes del permiso.
+const SEMANA=7*864e5;
+function recDebePreguntar(){const n=RECN();if(!n||!S.moto||modal)return false;const c=recCfg();return !c.activo&&(!c.luego||Date.now()-c.luego>SEMANA)}
+function recPreguntar(){if(recDebePreguntar()){abrir(recAvisoHTML(),'recAviso')}}
+function recBanner(){
+ const n=RECN();if(!n||!S.moto)return '';const c=recCfg(),e=recEstado(),p=(e&&e.permisos)||{};
+ if(c.activo&&e&&!(p.ubicacion&&p.siempre&&p.actividad))return `<a class="al warn recBan" href="#recorridos"><span>📍</span><div class="s"><b>El kilometraje automático está pausado.</b> Falta un permiso de ubicación. Toca para arreglarlo.</div></a>`;
+ if(!c.activo)return `<button class="al recBan" data-act="recAviso"><span>📍</span><div class="s" style="text-align:left"><b>Activa el kilometraje automático</b><br>VehiX suma los km de cada recorrido sin que tengas que hacer nada.</div></button>`;
+ return '';
+}
 function recAvisoHTML(){
- return `<div class="ov" role="dialog" aria-modal="true" aria-label="Uso de la ubicación"><div class="dlg"><h2 style="margin:0">📍 Uso de tu ubicación</h2>
+ return `<div class="ov" role="dialog" aria-modal="true" aria-label="Kilometraje automático"><div class="dlg"><h2 style="margin:0">📍 Kilometraje automático</h2>
+ <p class="sm mut" style="margin:0">Así no tienes que acordarte de nada: VehiX registra cada recorrido y suma los km solo, para avisarte a tiempo del cambio de aceite y las piezas.</p>
  <p style="margin:0"><b>VehiX recopila datos de ubicación para detectar tus recorridos, medir los kilómetros y actualizar el odómetro automáticamente, incluso cuando la app está cerrada o no se está usando.</b></p>
  <ul class="sm" style="margin:0;padding-left:18px;display:grid;gap:4px"><li>Las rutas se guardan solo en este teléfono; a tu cuenta va únicamente el total de km.</li><li>No compartimos tu ubicación con nadie ni la usamos para publicidad.</li><li>Mientras se mide un recorrido verás una notificación, y puedes desactivarlo cuando quieras.</li></ul>
- <div class="acts"><button class="pri" data-act="recAceptar">Aceptar y continuar</button><button class="ghost" data-act="cerrar">Ahora no</button></div></div></div>`;
+ <div class="acts"><button class="pri" data-act="recAceptar">Activar</button><button class="ghost" data-act="recLuego">Ahora no</button></div></div></div>`;
 }
 function recVerHTML(vid,rid){
  const v=S.vehs.find(x=>x.id===vid),r=v&&recsDe(v).find(x=>x.id===rid);if(!r)return '';
@@ -958,7 +980,8 @@ async function montarMapa(){
 async function recClick(k,id){
  const n=RECN();
  if(k==='recAviso')return abrir(recAvisoHTML(),'recAviso');
- if(k==='recAceptar'){recCfg().activo=true;modal=null;save();if(n){n.recActivar(true);n.recPedirPermiso()}return render()}
+ if(k==='recLuego'){recCfg().luego=Date.now();modal=null;return save()}
+ if(k==='recAceptar'){recCfg().activo=true;recCfg().luego=0;modal=null;save();if(n){n.recActivar(true);n.recPedirPermiso()}if(location.hash!=='#recorridos'){location.hash='recorridos';return}return render()}   // ahí se ven los pasos de permisos
  if(k==='recPermiso'){if(n){const r=n.recPedirPermiso();if(r==='listo'){n.recActivar(true);render()}}return}
  if(k==='recAjustes'){n&&n.abrirAjustes();return}
  if(k==='recOff'){recCfg().activo=false;n&&n.recActivar(false);return save()}
@@ -983,6 +1006,36 @@ function recMover(sel){
  enlazar();modal=null;msgs.global=`Recorrido movido a ${v2.ficha.modelo||tipoDe(v2.ficha).mi}.`;save();
 }
 
+// ---------- vista 360° de la moto real (spin360.js) ----------
+let vis360=null;   // visor vivo: se reutiliza entre redibujos para no recargar las 36 fotos
+function v360Card(){
+ const g=S.moto.giro360,t=tipoDe(S.moto),nom=t.n.toLowerCase();
+ if(!g)return `<section class="g360 g360cta"><div class="g360ico">${window.VehixSpin?VehixSpin.ICONO360:'360°'}</div><div style="min-width:0"><b>Muestra tu ${esc(nom)} en 360°</b>
+  <p class="sm" style="margin:2px 0 8px">Graba una vuelta alrededor y VehiX la pone en un estudio blanco para girarla con el dedo, como en el concesionario.</p>
+  <div class="row" style="gap:8px;flex-wrap:wrap"><button class="pri" data-act="g360grabar">🎥 Grabar vuelta</button><button class="ghost" data-act="g360subir">Subir video</button></div></div></section>`;
+ return `<section class="g360"><div class="v360Esc" id="v360"><div class="sp-carga">Cargando 360°…</div></div>
+  <div class="g360pie"><span>¡Dale un giro a tu ${esc(nom)}!</span><span class="row" style="gap:6px"><button class="mini" data-act="g360inv" aria-label="Invertir el sentido del giro">⇄</button><button class="mini" data-act="g360grabar" aria-label="Grabar de nuevo">🎥</button><button class="mini" data-act="g360borrar" aria-label="Borrar la vista 360°">🗑</button></span></div></section>`;
+}
+async function montar360(){
+ const el=$('#v360');if(!el||!window.VehixSpin||!S.moto.giro360)return;
+ const g=S.moto.giro360,clave=S.act+'|'+g.creado+'|'+(g.invertir?1:0);
+ if(vis360&&vis360.clave===clave){if(vis360.nodo!==el)el.replaceWith(vis360.nodo);return}
+ if(vis360){vis360.v.destruir();vis360=null}
+ const d=await VehixSpin.leer('giro-'+S.act).catch(()=>null),el2=$('#v360');if(!el2||el2.dataset.vivo)return;
+ if(!d||!d.frames){el2.innerHTML='<div class="sp-carga" style="padding:20px;text-align:center">La vista 360° se creó en otro teléfono.<br>Toca 🎥 para grabarla aquí.</div>';return}
+ const nodo=document.createElement('div');nodo.id='v360';nodo.className='v360Esc';nodo.dataset.vivo=1;el2.replaceWith(nodo);
+ vis360={clave,nodo,v:VehixSpin.visor(nodo,d.frames,{invertir:!!g.invertir,autogiro:true})};
+}
+async function crear360(modo){
+ if(!window.VehixSpin)return aviso('Espera un momento, VehiX aún está cargando.');
+ try{
+  const f=modo==='subir'?await VehixSpin.elegirVideo():await VehixSpin.capturar({tipo:S.moto.tipo||'moto'});
+  if(!f)return;
+  const g=await VehixSpin.procesarConPantalla(f);
+  await VehixSpin.guardar('giro-'+S.act,g);uso('giro360');
+  S.moto.giro360={creado:g.creado,invertir:false};save();
+ }catch(e){aviso((e&&e.message)||'No se pudo crear la vista 360°.')}
+}
 // ---------- modales ----------
 function itemForm(it){
  const n=!it;it=it||{nombre:'',cat:filtro!=='Todos'?filtro:'General',cadaKm:'',cadaMeses:'',nota:'',ultKm:S.moto.km??'',ultFecha:hoy()};
@@ -1017,6 +1070,10 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b)return;
  const [k,...r]=b.dataset.act.split(':'),id=r.join(':');
  if(k==='tab'){location.hash=id;return}
+ if(k==='g360grabar')return crear360('grabar');
+ if(k==='g360subir')return crear360('subir');
+ if(k==='g360inv'){S.moto.giro360.invertir=!S.moto.giro360.invertir;return save()}
+ if(k==='g360borrar'){if(!confirm('¿Borrar la vista 360° de este vehículo?'))return;VehixSpin.borrar('giro-'+S.act);if(vis360){vis360.v.destruir();vis360=null}delete S.moto.giro360;return save()}
  if(/^rec[A-Z]/.test(k))return recClick(k,id);
  if(k==='f'){filtro=id;return render()}
  if(k==='add')return abrir(itemForm(),'item');
@@ -1129,7 +1186,7 @@ async function enviar(fm0){
   // Pro gratis automático la primera vez (en la nube lo da la base de datos a cada cuenta nueva)
   if(!S.cuenta.pruebaUsada&&!proInfo()&&PRO.prueba>0){S.cuenta.pruebaHasta=sumarDias(hoy(),PRO.prueba);S.cuenta.pruebaUsada=true}
   if(proInfo()&&proInfo().tipo==='prueba')msgs.global='¡Bienvenido! Tienes VehiX Pro gratis hasta el '+fF(proInfo().hasta)+': resumen de gastos, historial en PDF y fotos de facturas.';
-  return save();
+  save();setTimeout(recPreguntar,500);return;   // recién registrado el vehículo: ofrecer el kilometraje automático
  }
  if(f==='fVeh'){uso('vehiculo');
   nuevoVeh(leerMoto(),$('#sPre').checked);modal=null;location.hash='inicio';return save();

@@ -1540,8 +1540,9 @@ def odo(pg):
 @caso("REC", "REC-01", "Android: activar recorridos automáticos pide permisos en orden con aviso claro y queda activo")
 def _(b):
     ctx, pg = nueva(b); ctx.add_init_script(MOCK_NATIVO); registrar(pg); veh(pg, "moto")
-    ir(pg, "recorridos"); pg.click("[data-act='recAviso']")
+    pg.wait_for_selector(".ov [data-act='recAceptar']", timeout=5000)   # se pregunta solo al registrar el vehículo
     t = pg.inner_text(".ov"); check("incluso cuando la app está cerrada" in t and "solo en este teléfono" in t, "el aviso de ubicación no es claro")
+    ir(pg, "recorridos")
     pg.click("[data-act='recAceptar']"); pg.wait_for_selector(".perms")
     check(pg.evaluate("__rec.pedidos") == 1, "no pidió el primer permiso")
     pg.wait_for_function("document.querySelectorAll('.perm.ok').length>=3")
@@ -1553,11 +1554,24 @@ def _(b):
     sin_errores(pg); ctx.close()
 
 
+@caso("REC", "REC-05", "Android: si dice 'Ahora no', queda un aviso en Inicio, no vuelve a preguntar al abrir y pregunta otra vez a los 7 días")
+def _(b):
+    ctx, pg = nueva(b); ctx.add_init_script(MOCK_NATIVO); registrar(pg); veh(pg, "moto")
+    pg.wait_for_selector(".ov [data-act='recLuego']", timeout=5000); pg.click("[data-act='recLuego']")
+    check(pg.locator(".ov").count() == 0, "no se cerró"); check(pg.locator(".recBan").count() == 1, "falta el aviso en Inicio")
+    pg.reload(); pg.wait_for_selector("#app h1"); pg.wait_for_timeout(900)
+    check(pg.locator(".ov [data-act='recAceptar']").count() == 0, "volvió a preguntar enseguida")
+    pg.evaluate("(()=>{const d=JSON.parse(localStorage.getItem('motoApp2'));d.cuenta.rec.luego=Date.now()-8*864e5;localStorage.setItem('motoApp2',JSON.stringify(d))})()")
+    pg.reload(); pg.wait_for_selector(".ov [data-act='recAceptar']", timeout=5000)
+    pg.click("[data-act='recAceptar']"); pg.wait_for_function("document.querySelectorAll('.perm.ok').length>=3||document.querySelector('.perms')")
+    sin_errores(pg); ctx.close()
+
+
 @caso("REC", "REC-02", "Android: un recorrido detectado se suma solo al odómetro, se lista, se ve en el mapa, se mueve de vehículo y se borra")
 def _(b):
     ctx, pg = nueva(b); ctx.add_init_script(MOCK_NATIVO)
     ctx.route("https://tile.openstreetmap.org/**", lambda r: r.abort())
-    registrar(pg); veh(pg, "moto")
+    registrar(pg); veh(pg, "moto"); pg.wait_for_selector("[data-act='recLuego']"); pg.click("[data-act='recLuego']")
     ruta = [[11.5444 + i * 0.001, -72.9072 + i * 0.0005] for i in range(30)]
     pg.evaluate("r=>{__rec.pend=[{id:'r1',ini:'2026-12-12T08:00:00-0500',fin:'2026-12-12T08:25:00-0500',km:12.4,vmax:58,vprom:31,min:25,manual:false,ruta:r}];dispatchEvent(new Event('vehixrecorrido'))}", ruta)
     pg.wait_for_function("JSON.parse(localStorage.getItem('motoApp2')).vehs[0].ficha.km>10000")
@@ -1583,7 +1597,7 @@ def _(b):
 
 @caso("REC", "REC-03", "Calibración: al escribir el odómetro del tablero, VehiX ajusta la diferencia del GPS para los siguientes recorridos")
 def _(b):
-    ctx, pg = nueva(b); ctx.add_init_script(MOCK_NATIVO); registrar(pg); veh(pg, "moto")
+    ctx, pg = nueva(b); ctx.add_init_script(MOCK_NATIVO); registrar(pg); veh(pg, "moto"); pg.wait_for_selector("[data-act='recLuego']"); pg.click("[data-act='recLuego']")
     pg.evaluate("__rec.pend=[{id:'a',ini:'2026-12-10T08:00:00-0500',km:30},{id:'b',ini:'2026-12-11T08:00:00-0500',km:30}];dispatchEvent(new Event('vehixrecorrido'))")
     pg.wait_for_function("JSON.parse(localStorage.getItem('motoApp2')).vehs[0].ficha.km>=10060")
     ir(pg, "inicio"); pg.fill("#fOdo input", "10057"); pg.click("#fOdo button"); pg.wait_for_timeout(300)   # el tablero marca menos: se acepta
@@ -1609,6 +1623,57 @@ def _(b):
     d = odo(pg) - 10000
     check(1.8 < d < 2.1, f"km medidos {d} (en vivo {vivo})")
     sin_errores(pg); ctx.close()
+
+
+def huella(pg):
+    return pg.evaluate("(()=>{const c=document.querySelector('#v360 canvas');if(!c)return null;const x=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let s=0;for(let i=0;i<x.length;i+=97)s=(s*31+x[i])|0;return s})()")
+
+
+def esperar_360(pg):
+    pg.wait_for_selector(".sp-proc", timeout=15000)
+    pg.wait_for_selector(".sp-proc", state="detached", timeout=300000)
+    pg.wait_for_function("()=>document.querySelector('#v360 canvas')&&!document.querySelector('#v360 .sp-carga')", timeout=20000)
+
+
+@caso("360", "360-01", "Subir un video: quita el fondo, arma 36 fotos en estudio blanco en Inicio y se gira con el dedo; sentido y borrar")
+def _(b):
+    ctx, pg = nueva(b); registrar(pg); veh(pg, "moto")
+    pg.wait_for_selector(".g360cta")
+    with pg.expect_file_chooser() as fc: pg.click("[data-act='g360subir']")
+    fc.value.set_files(os.path.join(os.path.dirname(os.path.abspath(__file__)), "vuelta-prueba.webm"))
+    esperar_360(pg)
+    n = pg.evaluate("VehixSpin.leer('giro-'+JSON.parse(localStorage.getItem('motoApp2')).act).then(g=>g?g.frames.length:0)")
+    check(n == 36, f"guardó {n} fotos")
+    px = pg.evaluate("(()=>{const c=document.querySelector('#v360 canvas'),x=c.getContext('2d');const a=x.getImageData(4,4,1,1).data,m=x.getImageData(c.width/2,c.height*0.6,1,1).data;return [a[0]+a[1]+a[2],m[0]+m[1]+m[2]]})()")
+    check(px[0] >= 750 and px[1] < 700, f"fondo/vehículo raro {px}")
+    pg.wait_for_timeout(3000); h1 = huella(pg)
+    caja = pg.locator("#v360").bounding_box(); y = caja["y"] + caja["height"] / 2
+    pg.mouse.move(caja["x"] + caja["width"] * .8, y); pg.mouse.down(); pg.mouse.move(caja["x"] + caja["width"] * .45, y, steps=8); pg.mouse.up(); pg.wait_for_timeout(1200)
+    check(huella(pg) != h1, "no giró al arrastrar")
+    pg.fill("#fOdo input", "10100"); pg.click("#fOdo button"); pg.wait_for_timeout(300)
+    check(pg.locator("#v360 canvas").count() == 1, "el 360 se perdió al redibujar")
+    pg.click("[data-act='g360inv']"); pg.wait_for_selector("#v360 canvas")
+    pg.once("dialog", lambda d: d.accept()); pg.click("[data-act='g360borrar']"); pg.wait_for_selector(".g360cta")
+    sin_errores(pg); ctx.close()
+
+
+@caso("360", "360-02", "Grabar con la cámara de VehiX: silueta guía, anillo de progreso, rechaza vueltas muy cortas y al detener crea el 360°")
+def _(b):
+    b2 = b.browser_type.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-video-capture=/tmp/vid/camara.y4m"])
+    try:
+        ctx, pg = nueva(b2); ctx.grant_permissions(["camera"]); registrar(pg); veh(pg, "carro")
+        pg.click("[data-act='g360grabar']")
+        pg.wait_for_selector(".sp-cap .sp-sil"); check(pg.locator(".sp-cap video").count() == 1, "sin cámara")
+        pg.click(".sp-rec"); pg.wait_for_timeout(2500); pg.click(".sp-rec")
+        check("Muy corto" in pg.inner_text(".sp-cap"), "aceptó una vuelta de 2 s")
+        pg.click(".sp-rec"); pg.wait_for_timeout(9000)
+        check(pg.locator("#sp-ring").get_attribute("stroke-dasharray").split()[0] != "0", "el anillo no avanza")
+        pg.click(".sp-rec")
+        esperar_360(pg)
+        check(pg.locator(".sp-cap").count() == 0, "la cámara quedó abierta")
+        sin_errores(pg); ctx.close()
+    finally:
+        b2.close()
 
 
 # =====================================================================
