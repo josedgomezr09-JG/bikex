@@ -116,6 +116,7 @@ VehiX te avisa cuándo cambiar el aceite, las pastillas de freno, la cadena y ca
   - **Info y rendimiento de la app → Registros de fallos / diagnósticos**: cuando el usuario envía un reporte. Opcional.
   - **Identificadores de dispositivo**: código aleatorio del teléfono para estadísticas. Obligatorio.
   - Datos del vehículo, gastos y tanqueos: **Otro contenido generado por el usuario** → funcionalidad de la app.
+  - **Fotos y videos → Videos** (vuelta 360° del vehículo): **no se recopila**, porque se procesa y se guarda solo en el teléfono. Se puede dejar sin marcar.
   - **Ubicación → Ubicación precisa** (y aproximada): funcionalidad de la app (medir recorridos y kilometraje). **Opcional** (solo si el usuario activa Recorridos). Se procesa en el teléfono; a la nube va solo el resumen (km, fecha). No se comparte.
 - **No** se recopila: contactos, datos financieros de pago (los pagos no se hacen en esta versión), salud, mensajes.
 

@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
         + "<a href='" + URL + "'>Reintentar</a></div></body></html>";
 
     private WebView web;
+    private android.webkit.PermissionRequest camaraPendiente;
     private static java.lang.ref.WeakReference<MainActivity> viva = new java.lang.ref.WeakReference<>(null);
 
     /** Avisa a la app web (si está abierta) que pasó algo, por ejemplo que terminó un recorrido. */
@@ -79,9 +80,21 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (elegir != null) elegir.onReceiveValue(null);
                 elegir = cb;
-                try { startActivityForResult(Intent.createChooser(p.createIntent(), "Foto de la factura"), FOTO); }
+                try { startActivityForResult(Intent.createChooser(p.createIntent(), "Elegir archivo"), FOTO); }
                 catch (Exception e) { elegir = null; return false; }
                 return true;
+            }
+
+            /** Cámara para grabar la vuelta 360°: solo para la página de VehiX y solo la cámara (nunca el micrófono). */
+            @Override
+            public void onPermissionRequest(final android.webkit.PermissionRequest r) {
+                runOnUiThread(() -> {
+                    boolean cam = false;
+                    for (String s : r.getResources()) if (android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(s)) cam = true;
+                    if (r.getOrigin() == null || !HOST.equals(r.getOrigin().getHost()) || !cam) { r.deny(); return; }
+                    if (checkSelfPermission(android.Manifest.permission.CAMERA) == 0) r.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                    else { camaraPendiente = r; requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 12); }
+                });
             }
         });
         web.setWebViewClient(new WebViewClient() {
@@ -150,6 +163,11 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int codigo, String[] permisos, int[] resultados) {
         super.onRequestPermissionsResult(codigo, permisos, resultados);
+        if (codigo == 12 && camaraPendiente != null) {
+            if (resultados.length > 0 && resultados[0] == 0) camaraPendiente.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            else camaraPendiente.deny();
+            camaraPendiente = null;
+        }
         web.evaluateJavascript("window.dispatchEvent(new Event('vehixperm'))", null);
     }
 }
