@@ -215,6 +215,10 @@
         for (let i = 1; i < comps.length; i++) {
           const c = comps[i]; if (vale[i] || c.tam < comps[mayor].tam * .03) continue;
           if (c.x1 < caja.x0 - mx || c.x0 > caja.x1 + mx || c.y1 < caja.y0 - my || c.y0 > caja.y1 + my) continue;
+          // una pieza del vehículo (sobre todo una llanta) llega a la mitad de abajo y no sobresale por encima de él;
+          // así no se pegan paredes, postes o gente que estén detrás
+          const alto = caja.y1 - caja.y0;
+          if (c.y1 < caja.y0 + alto * .5 || c.y0 < caja.y0 - alto * .08) continue;
           vale[i] = 1; area += c.tam; cambio = true;
           caja.x0 = Math.min(caja.x0, c.x0); caja.y0 = Math.min(caja.y0, c.y0); caja.x1 = Math.max(caja.x1, c.x1); caja.y1 = Math.max(caja.y1, c.y1);
         }
