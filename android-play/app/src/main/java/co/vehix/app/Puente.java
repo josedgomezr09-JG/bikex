@@ -52,7 +52,9 @@ public class Puente {
     public String recEstado() {
         try {
             return new org.json.JSONObject().put("activo", Recorridos.activo(act)).put("grabando", ServicioRecorrido.corriendo)
-                .put("permisos", Recorridos.permisos(act)).put("android", Build.VERSION.SDK_INT).toString();
+                .put("permisos", Recorridos.permisos(act)).put("android", Build.VERSION.SDK_INT)
+                .put("km", Math.round(ServicioRecorrido.kmVivo * 10) / 10.0)
+                .put("min", ServicioRecorrido.corriendo ? (System.currentTimeMillis() - ServicioRecorrido.inicioVivo) / 60000 : 0).toString();
         } catch (Exception e) { return "{}"; }
     }
 
@@ -88,6 +90,13 @@ public class Puente {
             android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + act.getPackageName()));
             act.startActivity(i);
         } catch (Exception e) { }
+    }
+
+    /** Ajustes de batería: para que el fabricante (Samsung, Xiaomi…) no apague la medición con la pantalla apagada. */
+    @JavascriptInterface
+    public void abrirBateria() {
+        try { act.startActivity(new android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
+        catch (Exception e) { abrirAjustes(); }
     }
 
     @JavascriptInterface

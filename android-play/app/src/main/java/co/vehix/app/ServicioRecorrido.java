@@ -43,6 +43,9 @@ public class ServicioRecorrido extends Service {
     private static final long FALSA_ALARMA = 3 * 60_000L;     // arrancó solo pero nunca se movió
 
     static volatile boolean corriendo = false;
+    static volatile double kmVivo = 0;      // para mostrar el recorrido en curso dentro de la app
+    static volatile long inicioVivo = 0;
+    private static final double RECUPERAR_MAX = 800;   // m: lo que se alcanza a recorrer antes de que el GPS dé la primera lectura
 
     private FusedLocationProviderClient gps;
     private LocationCallback cb;
@@ -50,14 +53,16 @@ public class ServicioRecorrido extends Service {
     private Location ultimo, ancla;
     private double metros = 0, vmax = 0;
     private long inicio, ultimoMov, tMovimiento = 0, tPrevio = 0;
-    private boolean manual = false, finRapido = false, terminado = false;
+    private boolean manual = false, finRapido = false, terminado = false, desdeParqueo = false;
     private JSONArray ruta = new JSONArray();
     private Location ultimoRuta;
 
     // ------------------------------------------------------------------ controles
-    static void iniciar(Context c, boolean manual) {
+    static void iniciar(Context c, boolean manual) { iniciar(c, manual, false); }
+
+    static void iniciar(Context c, boolean manual, boolean desdeParqueo) {
         if (corriendo) return;
-        Intent i = new Intent(c, ServicioRecorrido.class).setAction("iniciar").putExtra("manual", manual);
+        Intent i = new Intent(c, ServicioRecorrido.class).setAction("iniciar").putExtra("manual", manual).putExtra("parqueo", desdeParqueo);
         try {
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
         } catch (Exception e) { /* Android no dejó iniciarlo desde segundo plano: se intentará en la próxima transición */ }
@@ -82,6 +87,7 @@ public class ServicioRecorrido extends Service {
         if ("cancelar".equals(a)) { terminar(false); return START_NOT_STICKY; }
         if (corriendo) return START_NOT_STICKY;
         manual = i != null && i.getBooleanExtra("manual", false);
+        desdeParqueo = i != null && i.getBooleanExtra("parqueo", false);
         if (!Recorridos.tienePermisosPrimerPlano(this)) { stopSelf(); return START_NOT_STICKY; }
         canal(this);
         Notification n = notificacion("Registrando recorrido…", "VehiX está midiendo los kilómetros con el GPS.");
@@ -91,7 +97,8 @@ public class ServicioRecorrido extends Service {
         } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
         corriendo = true;
         Recorridos.recuperarInterrumpido(this);
-        inicio = ultimoMov = System.currentTimeMillis();
+        inicio = ultimoMov = inicioVivo = System.currentTimeMillis();
+        kmVivo = 0;
         empezarGPS();
         h.postDelayed(revisar, 30_000);
         return START_NOT_STICKY;
@@ -111,13 +118,26 @@ public class ServicioRecorrido extends Service {
     private void punto(Location l) {
         if (terminado || !l.hasAccuracy() || l.getAccuracy() > 25) return;
         long t = l.getTime() > 0 ? l.getTime() : System.currentTimeMillis();
-        if (ultimo == null) { ultimo = ancla = l; tPrevio = t; guardarRuta(l, true); return; }
+        if (ultimo == null) {
+            // arrancó al salir del parqueo: se suma el tramo desde donde estaba parqueado hasta la primera lectura buena
+            double[] p = desdeParqueo ? Recorridos.parqueo(this) : null;
+            if (p != null) {
+                float[] d = new float[1];
+                Location.distanceBetween(p[0], p[1], l.getLatitude(), l.getLongitude(), d);
+                if (d[0] > 20 && d[0] < RECUPERAR_MAX) {
+                    metros += d[0];
+                    try { ruta.put(new JSONArray().put(redondo(p[0])).put(redondo(p[1]))); } catch (Exception e) { }
+                }
+            }
+            ultimo = ancla = l; tPrevio = t; guardarRuta(l, true); kmVivo = metros / 1000; return;
+        }
         double d = ultimo.distanceTo(l), dt = Math.max(0.5, (t - ultimo.getTime()) / 1000.0);
         if (d / dt > 70) return;                                           // salto imposible
         float vel = l.hasSpeed() ? l.getSpeed() : (float) (d / dt);
         boolean quieto = vel < 1.2f && d < Math.max(8, l.getAccuracy());  // temblor del GPS estando quieto
         if (!quieto) {
             metros += d;
+            kmVivo = metros / 1000;
             ultimo = l;
             if (vel > 2f) tMovimiento += Math.min(15_000, t - tPrevio);
             if (vel < 70f && vel > vmax) vmax = vel;
@@ -176,6 +196,7 @@ public class ServicioRecorrido extends Service {
         double km = r.optDouble("km", 0), minKm = Recorridos.config(this).optDouble("minKm", 0.3);
         // a pie o en bicicleta no cuenta: un vehículo con motor pasa de 20 km/h en algún momento
         boolean vale = guardar && km >= minKm && (manual || r.optDouble("vmax", 0) >= 20);
+        if (vale && ultimo != null) Recorridos.ponerParqueo(this, ultimo.getLatitude(), ultimo.getLongitude());   // aquí quedó parqueado
         if (vale) {
             Recorridos.agregarPendiente(this, r);
             JSONObject cf = Recorridos.config(this);

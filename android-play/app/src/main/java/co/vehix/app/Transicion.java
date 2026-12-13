@@ -12,7 +12,14 @@ import com.google.android.gms.location.DetectedActivity;
 public class Transicion extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
-        if (!Recorridos.activo(c) || !ActivityTransitionResult.hasResult(i)) return;
+        if (!Recorridos.activo(c)) return;
+        if (Recorridos.SALIDA.equals(i.getAction())) {   // salió del parqueo: arranca el GPS ya
+            com.google.android.gms.location.GeofencingEvent g = com.google.android.gms.location.GeofencingEvent.fromIntent(i);
+            if (g != null && !g.hasError() && g.getGeofenceTransition() == com.google.android.gms.location.Geofence.GEOFENCE_TRANSITION_EXIT)
+                ServicioRecorrido.iniciar(c, false, true);
+            return;
+        }
+        if (!ActivityTransitionResult.hasResult(i)) return;
         ActivityTransitionResult r = ActivityTransitionResult.extractResult(i);
         if (r == null) return;
         for (ActivityTransitionEvent e : r.getTransitionEvents()) {

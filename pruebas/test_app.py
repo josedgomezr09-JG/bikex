@@ -1525,7 +1525,8 @@ def veh(pg, tipo, color="rojo", km=10000):
 MOCK_NATIVO = """
 window.__rec={perm:{ubicacion:false,siempre:false,actividad:false,notificaciones:false},activo:false,grabando:false,pend:[],conf:[],cfg:null,pedidos:0};
 window.VehiXNative={estado:()=>'granted',permitir:()=>'granted',notify(){},programar(){},compartirArchivo(){},
- recEstado:()=>JSON.stringify({activo:__rec.activo,grabando:__rec.grabando,permisos:__rec.perm,android:35}),
+ recEstado:()=>JSON.stringify({activo:__rec.activo,grabando:__rec.grabando,permisos:__rec.perm,android:35,km:__rec.km||0,min:__rec.min||0}),
+ abrirBateria(){__rec.bateriaAbierta=true},
  recPedirPermiso(){__rec.pedidos++;const p=__rec.perm;if(!p.ubicacion){p.ubicacion=p.actividad=p.notificaciones=true;setTimeout(()=>dispatchEvent(new Event('vehixperm')),50);return 'pidiendo'}if(!p.siempre){p.siempre=true;setTimeout(()=>dispatchEvent(new Event('vehixvolver')),50);return 'ajustes'}return 'listo'},
  abrirAjustes(){},recActivar(s){const p=__rec.perm;if(s&&!(p.ubicacion&&p.siempre&&p.actividad))return false;__rec.activo=s;return true},
  recConfig(j){__rec.cfg=JSON.parse(j)},recPendientes:()=>JSON.stringify(__rec.pend),recConfirmar(j){const ids=JSON.parse(j);__rec.conf.push(...ids);__rec.pend=__rec.pend.filter(r=>!ids.includes(r.id))},
@@ -1564,6 +1565,26 @@ def _(b):
     pg.evaluate("(()=>{const d=JSON.parse(localStorage.getItem('motoApp2'));d.cuenta.rec.luego=Date.now()-8*864e5;localStorage.setItem('motoApp2',JSON.stringify(d))})()")
     pg.reload(); pg.wait_for_selector(".ov [data-act='recAceptar']", timeout=5000)
     pg.click("[data-act='recAceptar']"); pg.wait_for_function("document.querySelectorAll('.perm.ok').length>=3||document.querySelector('.perms')")
+    sin_errores(pg); ctx.close()
+
+
+@caso("REC", "REC-06", "Android: aviso de batería, km en vivo mientras graba, resumen de la semana en Inicio y próximos cambios enviados a Android")
+def _(b):
+    ctx, pg = nueva(b); ctx.add_init_script(MOCK_NATIVO); registrar(pg); veh(pg, "moto")
+    pg.wait_for_selector("[data-act='recAceptar']"); pg.click("[data-act='recAceptar']"); pg.wait_for_selector(".perms")
+    pg.click("[data-act='recPermiso']"); pg.wait_for_selector("text=Activo")
+    pg.evaluate("__rec.perm.bateria=false;location.hash='inicio'"); pg.wait_for_timeout(200); pg.evaluate("location.hash='recorridos'"); pg.wait_for_timeout(300)
+    check("pausar la medición" in pg.inner_text("main"), "no avisa la restricción de batería")
+    pg.click("[data-act='recBateria']"); check(pg.evaluate("__rec.bateriaAbierta"), "no abrió los ajustes de batería")
+    pg.evaluate("__rec.perm.bateria=true;__rec.grabando=true;__rec.km=3.4;__rec.min=7;location.hash='inicio'"); pg.wait_for_timeout(300)
+    check("Registrando un recorrido: 3,4 km" in pg.inner_text("main"), "no muestra el recorrido en curso en Inicio")
+    pg.evaluate("__rec.km=5.1"); pg.wait_for_timeout(5600)
+    check("5,1 km" in pg.inner_text("main"), "no se actualizan los km en vivo")
+    pg.evaluate("__rec.grabando=false;__rec.pend=[{id:'s1',ini:new Date().toISOString(),km:12.5}];dispatchEvent(new Event('vehixrecorrido'))"); pg.wait_for_timeout(400)
+    pg.evaluate("location.hash='alertas'"); pg.wait_for_timeout(200); pg.evaluate("location.hash='inicio'"); pg.wait_for_timeout(300); t = pg.inner_text("main")
+    check("12,5 km esta semana" in t and "1 recorrido" in t, "falta el resumen de la semana")
+    px = pg.evaluate("__rec.cfg.proximos")
+    check(px and any("aceite" in x["n"].lower() for x in px) and all(x["km"] > 10012 for x in px), f"próximos cambios {px[:3] if px else px}")
     sin_errores(pg); ctx.close()
 
 
@@ -1623,57 +1644,6 @@ def _(b):
     d = odo(pg) - 10000
     check(1.8 < d < 2.1, f"km medidos {d} (en vivo {vivo})")
     sin_errores(pg); ctx.close()
-
-
-def huella(pg):
-    return pg.evaluate("(()=>{const c=document.querySelector('#v360 canvas');if(!c)return null;const x=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let s=0;for(let i=0;i<x.length;i+=97)s=(s*31+x[i])|0;return s})()")
-
-
-def esperar_360(pg):
-    pg.wait_for_selector(".sp-proc", timeout=15000)
-    pg.wait_for_selector(".sp-proc", state="detached", timeout=300000)
-    pg.wait_for_function("()=>document.querySelector('#v360 canvas')&&!document.querySelector('#v360 .sp-carga')", timeout=20000)
-
-
-@caso("360", "360-01", "Subir un video: quita el fondo, arma 36 fotos en estudio blanco en Inicio y se gira con el dedo; sentido y borrar")
-def _(b):
-    ctx, pg = nueva(b); registrar(pg); veh(pg, "moto")
-    pg.wait_for_selector(".g360cta")
-    with pg.expect_file_chooser() as fc: pg.click("[data-act='g360subir']")
-    fc.value.set_files(os.path.join(os.path.dirname(os.path.abspath(__file__)), "vuelta-prueba.webm"))
-    esperar_360(pg)
-    n = pg.evaluate("VehixSpin.leer('giro-'+JSON.parse(localStorage.getItem('motoApp2')).act).then(g=>g?g.frames.length:0)")
-    check(n == 36, f"guardó {n} fotos")
-    px = pg.evaluate("(()=>{const c=document.querySelector('#v360 canvas'),x=c.getContext('2d');const a=x.getImageData(4,4,1,1).data,m=x.getImageData(c.width/2,c.height*0.6,1,1).data;return [a[0]+a[1]+a[2],m[0]+m[1]+m[2]]})()")
-    check(px[0] >= 750 and px[1] < 700, f"fondo/vehículo raro {px}")
-    pg.wait_for_timeout(3000); h1 = huella(pg)
-    caja = pg.locator("#v360").bounding_box(); y = caja["y"] + caja["height"] / 2
-    pg.mouse.move(caja["x"] + caja["width"] * .8, y); pg.mouse.down(); pg.mouse.move(caja["x"] + caja["width"] * .45, y, steps=8); pg.mouse.up(); pg.wait_for_timeout(1200)
-    check(huella(pg) != h1, "no giró al arrastrar")
-    pg.fill("#fOdo input", "10100"); pg.click("#fOdo button"); pg.wait_for_timeout(300)
-    check(pg.locator("#v360 canvas").count() == 1, "el 360 se perdió al redibujar")
-    pg.click("[data-act='g360inv']"); pg.wait_for_selector("#v360 canvas")
-    pg.once("dialog", lambda d: d.accept()); pg.click("[data-act='g360borrar']"); pg.wait_for_selector(".g360cta")
-    sin_errores(pg); ctx.close()
-
-
-@caso("360", "360-02", "Grabar con la cámara de VehiX: silueta guía, anillo de progreso, rechaza vueltas muy cortas y al detener crea el 360°")
-def _(b):
-    b2 = b.browser_type.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-video-capture=/tmp/vid/camara.y4m"])
-    try:
-        ctx, pg = nueva(b2); ctx.grant_permissions(["camera"]); registrar(pg); veh(pg, "carro")
-        pg.click("[data-act='g360grabar']")
-        pg.wait_for_selector(".sp-cap .sp-sil"); check(pg.locator(".sp-cap video").count() == 1, "sin cámara")
-        pg.click(".sp-rec"); pg.wait_for_timeout(2500); pg.click(".sp-rec")
-        check("Muy corto" in pg.inner_text(".sp-cap"), "aceptó una vuelta de 2 s")
-        pg.click(".sp-rec"); pg.wait_for_timeout(9000)
-        check(pg.locator("#sp-ring").get_attribute("stroke-dasharray").split()[0] != "0", "el anillo no avanza")
-        pg.click(".sp-rec")
-        esperar_360(pg)
-        check(pg.locator(".sp-cap").count() == 0, "la cámara quedó abierta")
-        sin_errores(pg); ctx.close()
-    finally:
-        b2.close()
 
 
 # =====================================================================

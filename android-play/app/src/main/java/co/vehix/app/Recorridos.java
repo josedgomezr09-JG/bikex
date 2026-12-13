@@ -9,6 +9,7 @@ import com.google.android.gms.location.ActivityRecognition;
 import com.google.android.gms.location.ActivityTransition;
 import com.google.android.gms.location.ActivityTransitionRequest;
 import com.google.android.gms.location.DetectedActivity;
+import com.google.android.gms.location.LocationServices;
 import java.util.ArrayList;
 import java.util.List;
 import org.json.JSONArray;
@@ -21,6 +22,8 @@ import org.json.JSONObject;
  */
 public class Recorridos {
     static final String ACCION = "co.vehix.app.TRANSICION";
+    static final String SALIDA = "co.vehix.app.SALIDA";       // salió del sitio donde quedó parqueado (geocerca)
+    private static final float RADIO_PARQUEO = 150f;
     private static final int FLAG_MUTABLE = 0x02000000;
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("vehix-rec", Context.MODE_PRIVATE); }
@@ -49,6 +52,8 @@ public class Recorridos {
             o.put("siempre", Build.VERSION.SDK_INT < 29 || c.checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION) == 0);
             o.put("actividad", Build.VERSION.SDK_INT < 29 || c.checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) == 0);
             o.put("notificaciones", Build.VERSION.SDK_INT < 33 || c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == 0);
+            android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
+            o.put("bateria", pm == null || pm.isIgnoringBatteryOptimizations(c.getPackageName()));
         } catch (Exception e) { }
         return o;
     }
@@ -90,12 +95,76 @@ public class Recorridos {
         t.add(new ActivityTransition.Builder().setActivityType(DetectedActivity.WALKING).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_ENTER).build());
         try { ActivityRecognition.getClient(c).requestActivityTransitionUpdates(new ActivityTransitionRequest(t), pi(c)); }
         catch (Exception e) { }
+        parqueoInicial(c);
     }
 
     @SuppressWarnings("MissingPermission")
     static void quitar(Context c) {
         try { ActivityRecognition.getClient(c).removeActivityTransitionUpdates(pi(c)); } catch (Exception e) { }
+        try { LocationServices.getGeofencingClient(c).removeGeofences(piSalida(c)); } catch (Exception e) { }
         ServicioRecorrido.detener(c, false);
+    }
+
+    // ---------------------------------------------------------- parqueo (como Life360)
+    // Donde termina un recorrido se pone una geocerca de 150 m. Al salir de ella, Android avisa al instante y el GPS
+    // arranca sin esperar a que la detección de actividad se dé cuenta (que puede tardar 1–3 minutos).
+    private static PendingIntent piSalida(Context c) {
+        Intent i = new Intent(c, Transicion.class).setAction(SALIDA);
+        int f = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? FLAG_MUTABLE : 0);
+        return PendingIntent.getBroadcast(c, 22, i, f);
+    }
+
+    @SuppressWarnings("MissingPermission")
+    static void ponerParqueo(Context c, double lat, double lng) {
+        prefs(c).edit().putString("parqueo", lat + "," + lng + "," + System.currentTimeMillis()).apply();
+        if (!activo(c) || !tienePermisos(c)) return;
+        try {
+            com.google.android.gms.location.Geofence g = new com.google.android.gms.location.Geofence.Builder()
+                .setRequestId("parqueo").setCircularRegion(lat, lng, RADIO_PARQUEO)
+                .setExpirationDuration(com.google.android.gms.location.Geofence.NEVER_EXPIRE)
+                .setTransitionTypes(com.google.android.gms.location.Geofence.GEOFENCE_TRANSITION_EXIT).build();
+            com.google.android.gms.location.GeofencingRequest req = new com.google.android.gms.location.GeofencingRequest.Builder()
+                .setInitialTrigger(0).addGeofence(g).build();
+            LocationServices.getGeofencingClient(c).addGeofences(req, piSalida(c));
+        } catch (Exception e) { }
+    }
+
+    /** [lat, lng, cuándo] del último parqueo, o null. */
+    static double[] parqueo(Context c) {
+        try {
+            String[] p = prefs(c).getString("parqueo", "").split(",");
+            return p.length == 3 ? new double[]{Double.parseDouble(p[0]), Double.parseDouble(p[1]), Double.parseDouble(p[2])} : null;
+        } catch (Exception e) { return null; }
+    }
+
+    /** Al activar: si todavía no hay parqueo, se usa la última ubicación conocida. */
+    @SuppressWarnings("MissingPermission")
+    static void parqueoInicial(Context c) {
+        if (parqueo(c) != null) { double[] p = parqueo(c); ponerParqueo(c, p[0], p[1]); return; }
+        try {
+            LocationServices.getFusedLocationProviderClient(c).getLastLocation().addOnSuccessListener(l -> { if (l != null) ponerParqueo(c, l.getLatitude(), l.getLongitude()); });
+        } catch (Exception e) { }
+    }
+
+    // ---------------------------------------------------------- avisos de mantenimiento al terminar un recorrido
+    /** Si con los km del recorrido se pasó el kilometraje de algún cambio, avisa enseguida ("Ya te toca: Aceite de motor"). */
+    static void avisarMantenimiento(Context c, double odoAntes, double odoDespues) {
+        try {
+            JSONArray px = config(c).optJSONArray("proximos");
+            if (px == null) return;
+            java.util.Set<String> ya = new java.util.HashSet<>(prefs(c).getStringSet("avisados", new java.util.HashSet<>()));
+            for (int i = 0; i < px.length(); i++) {
+                JSONObject o = px.getJSONObject(i);
+                double km = o.optDouble("km", -1);
+                String clave = o.optString("n") + "|" + Math.round(km);
+                if (km > odoAntes && km <= odoDespues && !ya.contains(clave)) {
+                    ya.add(clave);
+                    Avisos.mostrar(c, "Ya te toca: " + o.optString("n"), "Llegaste a " + String.format(java.util.Locale.US, "%,d", Math.round(km)).replace(',', '.')
+                        + " km en " + config(c).optString("nombre", "tu vehículo") + ". Toca para ver tus alertas.", "mant-" + clave);
+                }
+            }
+            prefs(c).edit().putStringSet("avisados", ya).apply();
+        } catch (Exception e) { }
     }
 
     // ---------------------------------------------------------- configuración que manda la app web
@@ -115,8 +184,10 @@ public class Recorridos {
             // el odómetro "espejo" sube para que la notificación muestre el número nuevo aunque la app esté cerrada
             JSONObject cf = config(c);
             if (cf.has("odo")) {
-                cf.put("odo", cf.optDouble("odo", 0) + r.optDouble("km", 0) * cf.optDouble("factor", 1));
+                double antes = cf.optDouble("odo", 0), despues = antes + r.optDouble("km", 0) * cf.optDouble("factor", 1);
+                cf.put("odo", despues);
                 configurar(c, cf.toString());
+                avisarMantenimiento(c, antes, despues);
             }
         } catch (Exception e) { }
     }
