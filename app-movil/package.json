@@ -1,0 +1,24 @@
+{
+  "name": "vehix-app-movil",
+  "version": "4.0.0",
+  "description": "VehiX para Android e iPhone (Capacitor) con kilometraje automático",
+  "scripts": {
+    "web": "node scripts/preparar-web.mjs",
+    "sync": "npm run web && npx cap sync",
+    "android": "npm run sync && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "~8.7.2",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/cli": "~8.7.2",
+    "@capacitor/core": "~8.7.2",
+    "@capacitor/filesystem": "^8.1.7",
+    "@capacitor/ios": "~8.7.2",
+    "@capacitor/local-notifications": "^8.3.2",
+    "@capacitor/preferences": "^8.0.2",
+    "@capacitor/share": "^8.0.4",
+    "@transistorsoft/capacitor-background-geolocation": "9.10.0",
+    "esbuild": "^0.28.2"
+  },
+  "private": true
+}

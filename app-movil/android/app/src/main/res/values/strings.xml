@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">VehiX</string>
+    <string name="title_activity_main">VehiX</string>
+    <string name="package_name">co.vehix.app</string>
+    <string name="custom_url_scheme">co.vehix.app</string>
+</resources>

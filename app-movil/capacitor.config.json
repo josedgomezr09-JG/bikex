@@ -1,0 +1,20 @@
+{
+  "appId": "co.vehix.app",
+  "appName": "VehiX",
+  "webDir": "www",
+  "appendUserAgent": "VehiXPlay",
+  "backgroundColor": "#05070b",
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#05070b"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_noti",
+      "iconColor": "#1769FF"
+    }
+  }
+}

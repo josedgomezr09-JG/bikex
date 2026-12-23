@@ -253,7 +253,7 @@ const datos=()=>{sync();return {v:3,ts:S.ts,cuenta:S.cuenta,vehs:S.vehs,act:S.ac
 function nuevoVeh(f,presets){f.kmFecha=f.km==null?'':hoy();const v={id:uid(),ficha:f,items:[],hist:[],tanq:[],lujos:[],lavadas:[]};S.vehs.push(v);S.act=v.id;enlazar();if(presets)cargarPresets(f.km,f.tipo);return v}
 function alertasDe(v){sync();const a0=S.act;S.act=v.id;enlazar();const A=alertas();S.act=a0;enlazar();return A}
 let menuAb=false;
-const VERSION='3.6';
+const VERSION='3.7';
 window.__vehixErrores=[];window.addEventListener('error',e=>{try{window.__vehixErrores.push((e.message||'')+' @'+String(e.filename||'').split('/').pop()+':'+e.lineno);window.__vehixErrores=window.__vehixErrores.slice(-5)}catch(x){}});window.addEventListener('unhandledrejection',e=>{try{window.__vehixErrores.push('promesa: '+String(e.reason&&e.reason.message||e.reason).slice(0,200));window.__vehixErrores=window.__vehixErrores.slice(-5)}catch(x){}});
 let S=vacio(),ref=null,modo='local',sesion=false,modal=null,filtro='Todos',msgs={},cargado=false;
 let writing=false,dirty=false,wT=null,remoto=null;
@@ -604,7 +604,7 @@ function vPro(){
 
 // ---------- vistas de acceso ----------
 function vAuth(){
- if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v3.6 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
+ if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v3.7 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
  const reg=!S.cuenta;
  return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">
  <h1>${reg?'Crea tu cuenta':'Iniciar sesión'}</h1>
@@ -624,7 +624,7 @@ function vAuth(){
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Entrar</button>
    <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
- <p class="note">VehiX v3.6 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ <p class="note">VehiX v3.7 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
  </div></main>${modal?modal.html:''}`;
 }
 function camposMoto(m){
@@ -788,7 +788,7 @@ ${vehixNube.cuentasHTML()}`:''}
    :`<label>Para confirmar que eres tú, escribe tu contraseña<input id="cfClave" type="password" autocomplete="current-password"></label>
      <div class="acts"><button class="ghost red" data-act="borrarcuenta2">Verificar y eliminar para siempre</button><button class="ghost" data-act="borrarcuenta0">Cancelar</button></div>`}
   <div class="msg" role="status">${esc(msgs.borrarMsg||'')}</div></div>
-  <p class="sm mut" style="margin:0">VehiX v3.6 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></p></div>`;
+  <p class="sm mut" style="margin:0">VehiX v3.7 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></p></div>`;
 }
 
 function render(){
@@ -938,7 +938,8 @@ function recSincronizar(){const n=RECN();if(!n||!S.moto)return;const e=recEstado
  if(e.activo&&!c.activo){c.activo=true;c.luego=0;cambio=true}
  if(!e.activo&&e.preguntado&&!c.activo&&!c.luego){c.luego=Date.now();cambio=true}
  if(cambio)save()}
-function recDebePreguntar(){const n=RECN();if(!n||!S.moto||modal)return false;recSincronizar();const c=recCfg();return !c.activo&&(!c.luego||Date.now()-c.luego>SEMANA)}
+function recDebePreguntar(){const n=RECN();if(!n||!S.moto||modal)return false;recSincronizar();const en=recEstado();if(en&&en.capacitor&&!en.preguntado)return false;   // la app nativa muestra su propio aviso al instalar
+ const c=recCfg();return !c.activo&&(!c.luego||Date.now()-c.luego>SEMANA)}
 function recPreguntar(){if(recDebePreguntar()){abrir(recAvisoHTML(),'recAviso')}}
 function recBanner(){
  const n=RECN();if(!n||!S.moto)return '';const c=recCfg(),e=recEstado(),p=(e&&e.permisos)||{};
@@ -1293,7 +1294,7 @@ async function revisarAlertas(forzar){
    await mostrar((a.st==='bad'?'⚠️ ':a.st==='warn'?'🔔 ':'ℹ️ ')+a.t+(varios&&nom?' · '+nom:''),a.s,key)}}
  lsSet('motoNotif',env);return n;
 }
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext&&!window.Capacitor)navigator.serviceWorker.register('sw.js').catch(()=>{});   // en la app nativa los archivos ya van dentro
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-noti]');if(!b)return;
  if(!NOTI_OK()){msgs.noti='Este navegador no permite notificaciones aquí. Instala la app desde el enlace o usa la app de Android.';return render()}

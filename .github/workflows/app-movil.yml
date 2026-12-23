@@ -1,0 +1,89 @@
+# VehiX 4 (Capacitor): compila la app de Android y la de iPhone con el kilometraje automático.
+# - Android: APK de prueba (debug) y AAB/APK de publicación SIN firmar. Se firman fuera de GitHub con la llave de VehiX.
+# - iPhone: compila para el simulador (sin firma) para comprobar que todo compila. Para TestFlight/App Store hace falta
+#   la cuenta de Apple Developer y su clave de App Store Connect (se agregará como secreto cuando exista).
+# Los resultados quedan en la rama "compilaciones-movil".
+name: VehiX app móvil (Capacitor)
+
+on:
+  push:
+    branches: [main, app-movil]
+    paths:
+      - 'app-movil/**'
+      - 'index.html'
+      - 'nube.js'
+      - 'config.js'
+      - 'lib/**'
+      - '.github/workflows/app-movil.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app-movil
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Dependencias
+        run: npm ci
+      - name: Empacar la app web y sincronizar
+        run: |
+          npm run web
+          npx cap sync android
+      - name: Compilar
+        env:
+          TS_LICENSE: ${{ secrets.TS_LICENSE }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug assembleRelease bundleRelease
+      - name: Guardar en la rama compilaciones-movil
+        run: |
+          mkdir -p /tmp/salida
+          cp android/app/build/outputs/apk/debug/app-debug.apk /tmp/salida/vehix-4-prueba-debug.apk
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk /tmp/salida/vehix-4-sin-firmar.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab /tmp/salida/vehix-4-sin-firmar.aab
+          echo "Compilado desde ${GITHUB_SHA}" > /tmp/salida/LEEME.txt
+          cd /tmp/salida
+          git init -q -b compilaciones-movil
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "Compilación Android ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" compilaciones-movil
+
+  ios:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: app-movil
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Dependencias
+        run: npm ci
+      - name: Empacar la app web y sincronizar
+        run: |
+          npm run web
+          npx cap sync ios
+      - name: Versión de Xcode
+        run: xcodebuild -version
+      - name: Compilar para el simulador (sin firma)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 60
+          exit ${PIPESTATUS[0]}
