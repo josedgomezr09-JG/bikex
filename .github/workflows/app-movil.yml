@@ -84,11 +84,19 @@ jobs:
         run: |
           npm run web
           npx cap sync ios
-      - name: Versión de Xcode
-        run: xcodebuild -version
+      - name: Elegir el Xcode más nuevo (Capacitor 8 pide Xcode 26)
+        run: |
+          ls -d /Applications/Xcode_*.app
+          NUEVO=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$NUEVO"
+          xcodebuild -version
       - name: Compilar para el simulador (sin firma)
         run: |
+          set +e
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build | tail -n 60
-          exit ${PIPESTATUS[0]}
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1
+          r=$?
+          grep -n "error:" build.log | head -60
+          tail -n 25 build.log
+          exit $r
