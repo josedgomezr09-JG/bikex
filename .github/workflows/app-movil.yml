@@ -69,7 +69,7 @@ jobs:
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" compilaciones-movil
 
   ios:
-    runs-on: macos-15
+    runs-on: macos-26
     defaults:
       run:
         working-directory: app-movil
@@ -84,7 +84,7 @@ jobs:
         run: |
           npm run web
           npx cap sync ios
-      - name: Elegir el Xcode más nuevo (Capacitor 8 pide Xcode 26)
+      - name: Elegir el Xcode más nuevo (el motor de ubicación de iPhone pide Xcode 27)
         run: |
           ls -d /Applications/Xcode_*.app
           NUEVO=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
