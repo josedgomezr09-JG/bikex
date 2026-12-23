@@ -20,6 +20,11 @@ on:
 permissions:
   contents: write
 
+# una compilación a la vez por rama: si llega un cambio nuevo, se cancela la anterior
+concurrency:
+  group: app-movil-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android:
     runs-on: ubuntu-latest
