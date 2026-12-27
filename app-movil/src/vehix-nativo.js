@@ -40,6 +40,9 @@ const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } 
 const flags = () => leer('vx-rec', {});
 const ponerFlag = (k, v) => { const f = flags(); f[k] = v; guardar('vx-rec', f); };
 const emitir = ev => { try { window.dispatchEvent(new Event(ev)); } catch (e) { } };
+// Las notificaciones NO piden alarma exacta: así Android no abre la pantalla "Alarmas y recordatorios" cada vez
+// que se abre la app (un aviso de mantenimiento puede llegar unos minutos tarde sin problema)
+const notificar = lista => LocalNotifications.schedule({ notifications: lista.map(n => ({ ...n, isExactNotification: false })) });
 const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) % 2000000000 + 1000; };
 
 // ------------------------------------------------------------------ configuración del motor de ubicación
@@ -124,7 +127,7 @@ async function avisarRecorridos(rs) {
     if (avisados.has(r.id)) continue; avisados.add(r.id);
     const km = String(Math.round(r.km * (cfg.factor || 1) * 10) / 10).replace('.', ',');
     try {
-      await LocalNotifications.schedule({ notifications: [{ id: hash(r.id), title: 'Recorrido registrado: ' + km + ' km', body: (cfg.nombre || 'Tu vehículo') + '. Toca para verlo.', extra: { ir: 'recorridos' } }] });
+      await notificar([{ id: hash(r.id), title: 'Recorrido registrado: ' + km + ' km', body: (cfg.nombre || 'Tu vehículo') + '. Toca para verlo.', extra: { ir: 'recorridos' } }]);
     } catch (e) { }
   }
   guardar('vx-avisados', [...avisados].slice(-200));
@@ -147,7 +150,7 @@ async function programar(lista) {
     const pend = await LocalNotifications.getPending();
     const sobran = (pend.notifications || []).filter(n => n.extra && n.extra.k && !ids.has(n.id)).map(n => ({ id: n.id }));
     if (sobran.length) await LocalNotifications.cancel({ notifications: sobran });
-    if (notis.length) await LocalNotifications.schedule({ notifications: notis });
+    if (notis.length) await notificar(notis);
   } catch (e) { }
 }
 
@@ -159,7 +162,7 @@ window.VehiXNative = {
     LocalNotifications.requestPermissions().then(r => { C.noti = r.display === 'granted' ? 'granted' : 'denied'; C.perm.notificaciones = C.noti === 'granted'; emitir('vehixperm'); }).catch(() => { });
     return C.noti === 'granted' ? 'granted' : 'pendiente';
   },
-  notify(t, s, k) { LocalNotifications.schedule({ notifications: [{ id: hash('n|' + k), title: t, body: s }] }).catch(() => { }); },
+  notify(t, s, k) { notificar([{ id: hash('n|' + k), title: t, body: s }]).catch(() => { }); },
   programar(lista) { programar(lista); },
   async compartirArchivo(b64, nombre, mime) {
     try {
