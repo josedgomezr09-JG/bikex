@@ -33,7 +33,7 @@ nav.tabs a{padding:8px 12px;font-size:15px}
 nav.tabs a.on,.bnav a.on{color:var(--ink)}nav.tabs a.on{background:var(--pan2)}
 .badge{background:var(--bad);color:#fff;font:600 11px "JetBrains Mono",monospace;border-radius:99px;padding:1px 6px;min-width:18px;text-align:center}
 .av{width:40px;height:40px;border-radius:50%;background:var(--pan2);border:1px solid var(--line);display:grid;place-items:center;font-weight:700;color:var(--acc2);cursor:pointer;flex:none}
-.bnav{display:none}.menuBtn{display:none}
+.bnav{display:none}.menuBtn{display:none}.campana{display:none}
 /* menú desplegable (teléfono y panel de administrador) */
 .menuFondo{display:block;position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);animation:aparece .18s ease-out}
  .menuCaja{position:fixed;top:0;bottom:0;left:0;width:min(78vw,290px);z-index:21;background:var(--pan,#0d1320);border-right:1px solid var(--line);padding:calc(14px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));display:flex;flex-direction:column;gap:4px;overflow-y:auto;animation:entra .2s ease-out;box-shadow:8px 0 30px rgba(0,0,0,.5)}
@@ -136,6 +136,7 @@ textarea{min-height:110px;font:13px "JetBrains Mono",monospace}
  /* menú desplegable */
  .bnav{display:none}
  .menuBtn{display:inline-flex;position:relative;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;font-size:22px;padding:0;flex:none}
+ .campana{display:grid;place-items:center;position:relative;width:40px;height:40px;border-radius:50%;background:var(--pan2);border:1px solid var(--line);color:var(--acc2);flex:none;margin-left:auto;text-decoration:none}.campana.on{border-color:var(--acc)}.campana svg{width:20px;height:20px}.campana .badge{position:absolute;top:-4px;right:-6px}
 
  .wrap{padding-bottom:40px}
  .hist li{grid-template-columns:minmax(0,1fr) auto}.hist li .d{grid-column:1/-1;font-size:13px;color:var(--mut)}
@@ -809,10 +810,10 @@ function render(){
  const A=alertas(),nA=A.filter(a=>a.st!=='info').length;
  const navA=(cls)=>TABS.map(([k,n,i])=>`<a href="#${k}" class="${tab===k?'on':''}" aria-label="${n}" ${tab===k?'aria-current="page"':''}>${ic(i)}<span>${n}</span>${k==='alertas'&&(nA||oa)?`<span class="badge">${nA||'!'}</span>`:''}</a>`).join('');
  const body={admin:()=>vehixNube.adminHTML(),pro:vPro,lujos:vLujos,lavadas:vLavadas,tanqueos:vTanq,inicio:()=>vInicio(L,A),alertas:()=>vAlertas(A),piezas:()=>vPiezas(L),historial:vHist,recorridos:vRecorridos,moto:vMoto,cuenta:vCuenta}[tab]();
- $('#app').innerHTML=`<header class="top"><div class="topin"><button class="ghost menuBtn" data-act="menu" aria-label="Abrir menú" aria-expanded="${menuAb}" aria-controls="menuSec" style="position:relative">☰${nA||oa?`<span class="badge" style="position:absolute;top:2px;right:0">${nA||'!'}</span>`:''}</button><a class="brand" href="#inicio" aria-label="VehiX, ir al inicio" style="color:inherit;text-decoration:none"><img src="logo-64.png" alt="" width="34" height="34"><span>Vehi<span class="x">X</span></span></a>
+ $('#app').innerHTML=`<header class="top"><div class="topin"><button class="ghost menuBtn" data-act="menu" aria-label="Abrir menú" aria-expanded="${menuAb}" aria-controls="menuSec" style="position:relative">☰</button><a class="brand" href="#inicio" aria-label="VehiX, ir al inicio" style="color:inherit;text-decoration:none"><img src="logo-64.png" alt="" width="34" height="34"><span>Vehi<span class="x">X</span></span></a>
  <button class="vsel" data-act="vehs" aria-label="Cambiar de vehículo">${ic(tipoDe(S.moto).ic)}<span>${esc(S.moto.modelo||tipoDe(S.moto).n)}</span>▾</button>
  <nav class="tabs" aria-label="Secciones">${navA()}</nav>
- <a class="av" href="#cuenta" title="Cuenta" aria-label="Cuenta" style="text-decoration:none">${esc(S.cuenta.nombre.trim().charAt(0).toUpperCase()||'U')}</a></div></header>
+ <a class="campana${tab==='alertas'?' on':''}" href="#alertas" title="Alertas" aria-label="Alertas${nA?': '+nA+' pendientes':''}">${ic('bell')}${nA||oa?`<span class="badge">${nA||'!'}</span>`:''}</a><a class="av" href="#cuenta" title="Cuenta" aria-label="Cuenta" style="text-decoration:none">${esc(S.cuenta.nombre.trim().charAt(0).toUpperCase()||'U')}</a></div></header>
  <main class="wrap">${msgs.global?`<div class="al warn"><span>${ic('alert')}</span><div class="s">${esc(msgs.global)}</div><button class="ghost" data-act="cerrarAviso">OK</button></div>`:''}${body}</main>
  ${menuAb?`<div class="menuFondo" data-act="menu" aria-hidden="true"></div><nav class="menuCaja" id="menuSec" aria-label="Menú de secciones"><div class="between" style="margin-bottom:10px"><span class="brand"><img src="logo-64.png" alt="" width="34" height="34"><span>Vehi<span class="x">X</span></span></span><button class="ghost" data-act="menu" aria-label="Cerrar menú" style="width:44px;height:44px;padding:0">✕</button></div>${navA()}<a href="#cuenta" class="${tab==='cuenta'?'on':''}"><span aria-hidden="true" style="width:22px;text-align:center">👤</span><span>Cuenta</span></a><a href="#cuenta" data-act="reportar"><span aria-hidden="true" style="width:22px;text-align:center">🐞</span><span>Reportar un problema</span></a></nav>`:''}${modal?modal.html:''}`;
  const hd=$('header.top');if(hd)document.documentElement.style.setProperty('--hdr',hd.offsetHeight+'px');
