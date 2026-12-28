@@ -27,8 +27,8 @@ import java.util.Set;
 
 /**
  * Recibe los eventos del motor de ubicación cuando VehiX está CERRADA en Android (en Capacitor no hay JavaScript
- * en ese momento). Sirve para avisar al terminar un recorrido ("Recorrido registrado: 8,6 km · Odómetro: …") y si
- * con esos km ya toca algún cambio ("Ya te toca: Aceite de motor").
+ * en ese momento). Sirve para avisar si, con los km de un recorrido que acaba de terminar, ya toca algún cambio
+ * ("Ya te toca: Aceite de motor"). Los recorridos en sí no se notifican.
  *
  * Los km no se suman aquí: el recorrido queda guardado en la base de datos del SDK y la app lo suma al abrirse.
  * El vehículo, su odómetro y los próximos cambios los deja la app en Preferences ("CapacitorStorage").
@@ -76,7 +76,7 @@ public class BackgroundGeolocationHeadlessTask {
         } catch (Exception e) { /* nunca romper el servicio de ubicación por una notificación */ }
     }
 
-    /** Notifica el recorrido y, si con esos km se alcanzó algún cambio, lo avisa también. */
+    /** Si con los km del recorrido se alcanzó algún cambio, lo avisa. */
     private void terminoRecorrido(Context c, SharedPreferences p, double km) {
         JSONObject cfg = config(c);
         String cfgTxt = cfg.toString();
@@ -87,9 +87,7 @@ public class BackgroundGeolocationHeadlessTask {
         p.edit().putFloat("acumulado", (float) (p.getFloat("acumulado", 0f) + kmAj)).apply();
 
         String nombre = cfg.optString("nombre", "Tu vehículo");
-        String odo = cfg.has("odo") ? " · Odómetro: " + miles(despues) + " km" : "";
-        mostrar(c, "Recorrido registrado: " + String.format(Locale.US, "%.1f", kmAj).replace('.', ',') + " km",
-            nombre + odo + ". Toca para verlo.", (int) (System.currentTimeMillis() % 100000) + 5000);
+        // El recorrido NO se notifica (se suma en silencio al abrir la app); solo se avisa si ya toca algún cambio.
 
         // ¿ya toca algún cambio?
         JSONArray px = cfg.optJSONArray("proximos");
@@ -119,8 +117,8 @@ public class BackgroundGeolocationHeadlessTask {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel ch = new NotificationChannel(CANAL, "Recorridos y mantenimiento", NotificationManager.IMPORTANCE_DEFAULT);
-            ch.setDescription("Avisos de recorridos registrados y cambios que ya tocan");
+            NotificationChannel ch = new NotificationChannel(CANAL, "Mantenimiento", NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setDescription("Avisos de cambios de aceite y piezas que ya tocan");
             nm.createNotificationChannel(ch);
         }
         Intent abrir = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);

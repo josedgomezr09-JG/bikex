@@ -16,7 +16,7 @@
  * actualizan por detrás; cuando algo cambia se avisa con eventos ('vehixperm', 'vehixvolver', 'vehixrecorrido').
  */
 import { Capacitor } from '@capacitor/core';
-import BackgroundGeolocation, { DesiredAccuracy, LocationFilterPolicy, LogLevel } from '@transistorsoft/capacitor-background-geolocation';
+import BackgroundGeolocation, { DesiredAccuracy, LocationFilterPolicy, LogLevel, NotificationPriority } from '@transistorsoft/capacitor-background-geolocation';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Share } from '@capacitor/share';
 import { Filesystem, Directory } from '@capacitor/filesystem';
@@ -60,7 +60,9 @@ const CONFIG = {
   activity: { stopOnStationary: false },
   app: {
     stopOnTerminate: false, startOnBoot: true, enableHeadless: true, heartbeatInterval: 900,
-    notification: { title: 'VehiX · Registrando recorrido', text: 'Midiendo los kilómetros con el GPS', smallIcon: 'drawable/ic_noti', color: '#1769FF', channelName: 'Recorridos en curso' },
+    // Android obliga a mostrar una notificación mientras se usa la ubicación con la app cerrada: se deja al mínimo
+    // (prioridad mínima: sin sonido ni vibración, plegada al final y sin ícono en la barra en la mayoría de teléfonos)
+    notification: { title: 'VehiX', text: 'Kilometraje automático activo', smallIcon: 'drawable/ic_noti', color: '#1769FF', channelName: 'Kilometraje automático', channelId: 'vehix_km_min', priority: NotificationPriority.Min },
     backgroundPermissionRationale: {
       title: '¿Permitir que VehiX use tu ubicación todo el tiempo?',
       message: 'Para registrar tus recorridos y sumar los kilómetros aunque la app esté cerrada, elige "{backgroundPermissionOptionLabel}".',
@@ -113,24 +115,8 @@ async function refrescarViajes() {
   const antes = C.pend.map(r => r.id).join();
   C.pend = nuevos;
   if (nuevos.length && nuevos.map(r => r.id).join() !== antes) {
-    emitir('vehixrecorrido');
-    if (document.hidden) avisarRecorridos(nuevos);
+    emitir('vehixrecorrido');   // sin notificación: los km se suman en silencio
   }
-}
-
-// Notificación cuando termina un recorrido y la app no está a la vista (en Android con la app cerrada lo hace la
-// clase nativa BackgroundGeolocationHeadlessTask; en iOS, cuando el sistema despierta la app)
-async function avisarRecorridos(rs) {
-  const avisados = new Set(leer('vx-avisados', []));
-  const cfg = leer('vx-rec-config', {});
-  for (const r of rs) {
-    if (avisados.has(r.id)) continue; avisados.add(r.id);
-    const km = String(Math.round(r.km * (cfg.factor || 1) * 10) / 10).replace('.', ',');
-    try {
-      await notificar([{ id: hash(r.id), title: 'Recorrido registrado: ' + km + ' km', body: (cfg.nombre || 'Tu vehículo') + '. Toca para verlo.', extra: { ir: 'recorridos' } }]);
-    } catch (e) { }
-  }
-  guardar('vx-avisados', [...avisados].slice(-200));
 }
 
 // ------------------------------------------------------------------ avisos de mantenimiento (programar)
