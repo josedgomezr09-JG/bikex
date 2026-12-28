@@ -759,7 +759,7 @@ def _(b):
     ir(pg, "alertas"); txt = pg.inner_text("main")
     check("Aceite de motor" in txt and "pasado por 100 km" in txt, txt[:300])
     n = len([a for a in pg.evaluate("window.__moto.alertas()") if a["st"] != "info"])
-    check(pg.inner_text("header [data-act=menu] .badge") == str(n), "contador distinto en el botón del menú")
+    check(pg.inner_text("header a.campana .badge") == str(n), "contador distinto en la campana")
     pg.click("header [data-act=menu]"); check(pg.inner_text(".menuCaja .badge") == str(n), "contador distinto en el menú"); ctx.close()
 
 
@@ -1364,7 +1364,7 @@ def _(b):
     ctx, pg = listo(b, presets=False)
     pg.evaluate("()=>{const s=window.__moto.S;s.moto.soat='" + fecha(-34) + "';s.moto.tecno='" + fecha(-34) + "';window.__moto.render()}")
     ir(pg, "inicio"); t = pg.inner_text(".sum")
-    check("2 vencidos" in t, t); check(pg.inner_text("header [data-act=menu] .badge") == "2", "el menú no dice 2")
+    check("2 vencidos" in t, t); check(pg.inner_text("header a.campana .badge") == "2", "la campana no dice 2")
     pg.evaluate("()=>{const s=window.__moto.S;s.moto.soat='" + fecha(10) + "';s.moto.tecno='" + fecha(200) + "';window.__moto.render()}")
     ir(pg, "inicio"); t = pg.inner_text(".sum"); check("0 vencidos" in t and "1 pronto" in t and "1 al día" in t, t)
     sin_errores(pg); ctx.close()

@@ -33,7 +33,7 @@ nav.tabs a{padding:8px 12px;font-size:15px}
 nav.tabs a.on,.bnav a.on{color:var(--ink)}nav.tabs a.on{background:var(--pan2)}
 .badge{background:var(--bad);color:#fff;font:600 11px "JetBrains Mono",monospace;border-radius:99px;padding:1px 6px;min-width:18px;text-align:center}
 .av{width:40px;height:40px;border-radius:50%;background:var(--pan2);border:1px solid var(--line);display:grid;place-items:center;font-weight:700;color:var(--acc2);cursor:pointer;flex:none}
-.bnav{display:none}.menuBtn{display:none}
+.bnav{display:none}.menuBtn{display:none}.campana{display:none}
 /* menú desplegable (teléfono y panel de administrador) */
 .menuFondo{display:block;position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);animation:aparece .18s ease-out}
  .menuCaja{position:fixed;top:0;bottom:0;left:0;width:min(78vw,290px);z-index:21;background:var(--pan,#0d1320);border-right:1px solid var(--line);padding:calc(14px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));display:flex;flex-direction:column;gap:4px;overflow-y:auto;animation:entra .2s ease-out;box-shadow:8px 0 30px rgba(0,0,0,.5)}
@@ -136,6 +136,7 @@ textarea{min-height:110px;font:13px "JetBrains Mono",monospace}
  /* menú desplegable */
  .bnav{display:none}
  .menuBtn{display:inline-flex;position:relative;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;font-size:22px;padding:0;flex:none}
+ .campana{display:grid;place-items:center;position:relative;width:40px;height:40px;border-radius:50%;background:var(--pan2);border:1px solid var(--line);color:var(--acc2);flex:none;margin-left:auto;text-decoration:none}.campana.on{border-color:var(--acc)}.campana svg{width:20px;height:20px}.campana .badge{position:absolute;top:-4px;right:-6px}
 
  .wrap{padding-bottom:40px}
  .hist li{grid-template-columns:minmax(0,1fr) auto}.hist li .d{grid-column:1/-1;font-size:13px;color:var(--mut)}
@@ -253,7 +254,7 @@ const datos=()=>{sync();return {v:3,ts:S.ts,cuenta:S.cuenta,vehs:S.vehs,act:S.ac
 function nuevoVeh(f,presets){f.kmFecha=f.km==null?'':hoy();const v={id:uid(),ficha:f,items:[],hist:[],tanq:[],lujos:[],lavadas:[]};S.vehs.push(v);S.act=v.id;enlazar();if(presets)cargarPresets(f.km,f.tipo);return v}
 function alertasDe(v){sync();const a0=S.act;S.act=v.id;enlazar();const A=alertas();S.act=a0;enlazar();return A}
 let menuAb=false;
-const VERSION='3.6';
+const VERSION='3.7';
 window.__vehixErrores=[];window.addEventListener('error',e=>{try{window.__vehixErrores.push((e.message||'')+' @'+String(e.filename||'').split('/').pop()+':'+e.lineno);window.__vehixErrores=window.__vehixErrores.slice(-5)}catch(x){}});window.addEventListener('unhandledrejection',e=>{try{window.__vehixErrores.push('promesa: '+String(e.reason&&e.reason.message||e.reason).slice(0,200));window.__vehixErrores=window.__vehixErrores.slice(-5)}catch(x){}});
 let S=vacio(),ref=null,modo='local',sesion=false,modal=null,filtro='Todos',msgs={},cargado=false;
 let writing=false,dirty=false,wT=null,remoto=null;
@@ -604,7 +605,7 @@ function vPro(){
 
 // ---------- vistas de acceso ----------
 function vAuth(){
- if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v3.6 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
+ if(window.vehixNube)return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">${vehixNube.authHTML()}<p class="note">VehiX v3.7 · Tus datos se guardan en tu cuenta y los recuperas en cualquier teléfono.</p></div></main>${modal?modal.html:''}`;
  const reg=!S.cuenta;
  return `<main class="auth"><div class="authbox"><img class="logo" src="logo.png" alt="VehiX" width="128" height="128">
  <h1>${reg?'Crea tu cuenta':'Iniciar sesión'}</h1>
@@ -624,7 +625,7 @@ function vAuth(){
    <div class="msg">${esc(msgs.auth||'')}</div>
    <button class="pri">Entrar</button>
    <button type="button" class="link" data-act="olvido">¿Olvidaste la contraseña?</button></form>`}
- <p class="note">VehiX v3.6 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
+ <p class="note">VehiX v3.7 · ${modo==='nube'?'Tus datos se guardan en tu cuenta de Claude, privados y sincronizados entre tus dispositivos.':'Versión local: tus datos se guardan en este navegador.'}</p>
  </div></main>${modal?modal.html:''}`;
 }
 function camposMoto(m){
@@ -788,7 +789,7 @@ ${vehixNube.cuentasHTML()}`:''}
    :`<label>Para confirmar que eres tú, escribe tu contraseña<input id="cfClave" type="password" autocomplete="current-password"></label>
      <div class="acts"><button class="ghost red" data-act="borrarcuenta2">Verificar y eliminar para siempre</button><button class="ghost" data-act="borrarcuenta0">Cancelar</button></div>`}
   <div class="msg" role="status">${esc(msgs.borrarMsg||'')}</div></div>
-  <p class="sm mut" style="margin:0">VehiX v3.6 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></p></div>`;
+  <p class="sm mut" style="margin:0">VehiX v3.7 · <a href="terminos.html" target="_blank" rel="noopener">Términos</a> · <a href="privacidad.html" target="_blank" rel="noopener">Privacidad</a></p></div>`;
 }
 
 function render(){
@@ -809,10 +810,10 @@ function render(){
  const A=alertas(),nA=A.filter(a=>a.st!=='info').length;
  const navA=(cls)=>TABS.map(([k,n,i])=>`<a href="#${k}" class="${tab===k?'on':''}" aria-label="${n}" ${tab===k?'aria-current="page"':''}>${ic(i)}<span>${n}</span>${k==='alertas'&&(nA||oa)?`<span class="badge">${nA||'!'}</span>`:''}</a>`).join('');
  const body={admin:()=>vehixNube.adminHTML(),pro:vPro,lujos:vLujos,lavadas:vLavadas,tanqueos:vTanq,inicio:()=>vInicio(L,A),alertas:()=>vAlertas(A),piezas:()=>vPiezas(L),historial:vHist,recorridos:vRecorridos,moto:vMoto,cuenta:vCuenta}[tab]();
- $('#app').innerHTML=`<header class="top"><div class="topin"><button class="ghost menuBtn" data-act="menu" aria-label="Abrir menú" aria-expanded="${menuAb}" aria-controls="menuSec" style="position:relative">☰${nA||oa?`<span class="badge" style="position:absolute;top:2px;right:0">${nA||'!'}</span>`:''}</button><a class="brand" href="#inicio" aria-label="VehiX, ir al inicio" style="color:inherit;text-decoration:none"><img src="logo-64.png" alt="" width="34" height="34"><span>Vehi<span class="x">X</span></span></a>
+ $('#app').innerHTML=`<header class="top"><div class="topin"><button class="ghost menuBtn" data-act="menu" aria-label="Abrir menú" aria-expanded="${menuAb}" aria-controls="menuSec" style="position:relative">☰</button><a class="brand" href="#inicio" aria-label="VehiX, ir al inicio" style="color:inherit;text-decoration:none"><img src="logo-64.png" alt="" width="34" height="34"><span>Vehi<span class="x">X</span></span></a>
  <button class="vsel" data-act="vehs" aria-label="Cambiar de vehículo">${ic(tipoDe(S.moto).ic)}<span>${esc(S.moto.modelo||tipoDe(S.moto).n)}</span>▾</button>
  <nav class="tabs" aria-label="Secciones">${navA()}</nav>
- <a class="av" href="#cuenta" title="Cuenta" aria-label="Cuenta" style="text-decoration:none">${esc(S.cuenta.nombre.trim().charAt(0).toUpperCase()||'U')}</a></div></header>
+ <a class="campana${tab==='alertas'?' on':''}" href="#alertas" title="Alertas" aria-label="Alertas${nA?': '+nA+' pendientes':''}">${ic('bell')}${nA||oa?`<span class="badge">${nA||'!'}</span>`:''}</a><a class="av" href="#cuenta" title="Cuenta" aria-label="Cuenta" style="text-decoration:none">${esc(S.cuenta.nombre.trim().charAt(0).toUpperCase()||'U')}</a></div></header>
  <main class="wrap">${msgs.global?`<div class="al warn"><span>${ic('alert')}</span><div class="s">${esc(msgs.global)}</div><button class="ghost" data-act="cerrarAviso">OK</button></div>`:''}${body}</main>
  ${menuAb?`<div class="menuFondo" data-act="menu" aria-hidden="true"></div><nav class="menuCaja" id="menuSec" aria-label="Menú de secciones"><div class="between" style="margin-bottom:10px"><span class="brand"><img src="logo-64.png" alt="" width="34" height="34"><span>Vehi<span class="x">X</span></span></span><button class="ghost" data-act="menu" aria-label="Cerrar menú" style="width:44px;height:44px;padding:0">✕</button></div>${navA()}<a href="#cuenta" class="${tab==='cuenta'?'on':''}"><span aria-hidden="true" style="width:22px;text-align:center">👤</span><span>Cuenta</span></a><a href="#cuenta" data-act="reportar"><span aria-hidden="true" style="width:22px;text-align:center">🐞</span><span>Reportar un problema</span></a></nav>`:''}${modal?modal.html:''}`;
  const hd=$('header.top');if(hd)document.documentElement.style.setProperty('--hdr',hd.offsetHeight+'px');
@@ -938,7 +939,8 @@ function recSincronizar(){const n=RECN();if(!n||!S.moto)return;const e=recEstado
  if(e.activo&&!c.activo){c.activo=true;c.luego=0;cambio=true}
  if(!e.activo&&e.preguntado&&!c.activo&&!c.luego){c.luego=Date.now();cambio=true}
  if(cambio)save()}
-function recDebePreguntar(){const n=RECN();if(!n||!S.moto||modal)return false;recSincronizar();const c=recCfg();return !c.activo&&(!c.luego||Date.now()-c.luego>SEMANA)}
+function recDebePreguntar(){const n=RECN();if(!n||!S.moto||modal)return false;recSincronizar();const en=recEstado();if(en&&en.capacitor&&!en.preguntado)return false;   // la app nativa muestra su propio aviso al instalar
+ const c=recCfg();return !c.activo&&(!c.luego||Date.now()-c.luego>SEMANA)}
 function recPreguntar(){if(recDebePreguntar()){abrir(recAvisoHTML(),'recAviso')}}
 function recBanner(){
  const n=RECN();if(!n||!S.moto)return '';const c=recCfg(),e=recEstado(),p=(e&&e.permisos)||{};
@@ -1293,7 +1295,7 @@ async function revisarAlertas(forzar){
    await mostrar((a.st==='bad'?'⚠️ ':a.st==='warn'?'🔔 ':'ℹ️ ')+a.t+(varios&&nom?' · '+nom:''),a.s,key)}}
  lsSet('motoNotif',env);return n;
 }
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext&&!window.Capacitor)navigator.serviceWorker.register('sw.js').catch(()=>{});   // en la app nativa los archivos ya van dentro
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-noti]');if(!b)return;
  if(!NOTI_OK()){msgs.noti='Este navegador no permite notificaciones aquí. Instala la app desde el enlace o usa la app de Android.';return render()}
